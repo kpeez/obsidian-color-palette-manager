@@ -46,11 +46,17 @@ export async function copyColorChoice(
 ): Promise<void> {
   if (mode === "var") {
     const text = `var(${choice.cssVar})`;
-    await copyText(text);
-    new Notice(`Copied ${text} (${choice.color.name})`);
+    const ok = await copyText(text);
+    new Notice(
+      ok ? `Copied ${text} (${choice.color.name})` : `Could not copy ${text}`,
+    );
   } else {
-    await copyText(choice.color.hex);
-    new Notice(`Copied ${choice.color.hex} (${choice.color.name})`);
+    const ok = await copyText(choice.color.hex);
+    new Notice(
+      ok
+        ? `Copied ${choice.color.hex} (${choice.color.name})`
+        : `Could not copy ${choice.color.hex}`,
+    );
   }
 }
 
@@ -69,6 +75,14 @@ export class ColorPickerModal extends FuzzySuggestModal<ColorChoice> {
     this.store = store;
     this.mode = mode;
     this.onChoose = opts?.onChoose;
+    this.modalEl?.classList.add("manage-color-palettes");
+    this.containerEl?.classList.add("manage-color-palettes");
+  }
+
+  onOpen(): void {
+    super.onOpen();
+    this.modalEl?.classList.add("manage-color-palettes");
+    this.containerEl?.classList.add("manage-color-palettes");
   }
 
   getItems(): ColorChoice[] {

@@ -134,6 +134,15 @@ export function parsePalettesYaml(source: string): ParseOutcome {
     }
     if (url !== undefined && (typeof url !== "string" || !url.trim())) {
       issues.push(`${pLabel}: url must be a non-empty string when present`);
+    } else if (typeof url === "string" && url.trim()) {
+      try {
+        const parsed = new URL(url.trim());
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+          issues.push(`${pLabel}: url must use http or https (got ${url.trim()})`);
+        }
+      } catch {
+        issues.push(`${pLabel}: url is not a valid URL (got ${url.trim()})`);
+      }
     }
     if (!Array.isArray(rawPalette.colors)) {
       issues.push(`${pLabel}: colors must be a list`);
@@ -191,7 +200,7 @@ export function parsePalettesYaml(source: string): ParseOutcome {
 
     if (typeof id === "string" && typeof name === "string") {
       const palette: Palette = { id, name, colors };
-      if (typeof url === "string" && url.trim()) palette.url = url;
+      if (typeof url === "string" && url.trim()) palette.url = url.trim();
       palettes.push(palette);
     }
   });
@@ -240,7 +249,14 @@ function buildColorNode(
   const hex = normalizeHex(color.hex);
   map.set("id", color.id);
   map.set("name", color.name);
-  map.set("hex", quotedScalar(hex));
+  const existingHex = map.get("hex", true);
+  if (existingHex instanceof Scalar) {
+    // Mutate in place so comments on the hex scalar survive.
+    existingHex.value = hex;
+    existingHex.type = Scalar.QUOTE_DOUBLE;
+  } else {
+    map.set("hex", quotedScalar(hex));
+  }
   return map;
 }
 

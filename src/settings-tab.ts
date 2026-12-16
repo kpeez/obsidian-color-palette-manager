@@ -291,7 +291,14 @@ export class PaletteSettingsTab extends PluginSettingTab {
           }
         })();
       });
+      const reloadBtn = buttonEl("Reload palettes.yaml", {
+        className: "mcp-reload-button",
+      });
+      reloadBtn.addEventListener("click", () => {
+        void this.reload();
+      });
       banner.appendChild(createBtn);
+      banner.appendChild(reloadBtn);
       container.appendChild(banner);
     } else if (kind === "invalid") {
       const banner = el("div", "mcp-banner mcp-banner-error");
@@ -532,7 +539,7 @@ export class PaletteSettingsTab extends PluginSettingTab {
     if (!editable) colorInput.disabled = true;
 
     if (editable) {
-      const applyColor = () => {
+      const applyColor = (persist: boolean) => {
         let normalized: string;
         try {
           normalized = normalizeHex(colorInput.value);
@@ -545,10 +552,12 @@ export class PaletteSettingsTab extends PluginSettingTab {
         }
         color.hex = normalized;
         hexInput.value = normalized;
-        void this.persistDraft();
+        // Persist only on change: input fires continuously while the
+        // native picker drags, and a save re-renders (detaching it).
+        if (persist) void this.persistDraft();
       };
-      colorInput.addEventListener("input", applyColor);
-      colorInput.addEventListener("change", applyColor);
+      colorInput.addEventListener("input", () => applyColor(false));
+      colorInput.addEventListener("change", () => applyColor(true));
 
       hexInput.addEventListener("change", () => {
         let normalized: string;

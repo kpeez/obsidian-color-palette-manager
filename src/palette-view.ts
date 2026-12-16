@@ -42,26 +42,24 @@ export async function copyText(text: string): Promise<boolean> {
     textarea.style.position = "fixed";
     textarea.style.opacity = "0";
     document.body.appendChild(textarea);
-    textarea.select();
-    let ok = false;
     try {
-      ok =
-        typeof document.execCommand === "function"
-          ? document.execCommand("copy")
-          : false;
+      textarea.select();
+      return typeof document.execCommand === "function"
+        ? document.execCommand("copy")
+        : false;
     } catch {
-      ok = false;
+      return false;
+    } finally {
+      textarea.remove();
     }
-    textarea.remove();
-    return ok;
   } catch {
     return false;
   }
 }
 
 async function copyWithNotice(text: string, message: string): Promise<void> {
-  await copyText(text);
-  new Notice(message);
+  const ok = await copyText(text);
+  new Notice(ok ? message : `Could not copy ${text}`);
 }
 
 export class PaletteViewChild extends MarkdownRenderChild {

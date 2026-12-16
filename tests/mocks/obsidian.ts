@@ -37,11 +37,17 @@ export class Modal extends Component {
   app: any;
   contentEl: HTMLElement;
   titleEl: HTMLElement;
+  modalEl: HTMLElement;
+  containerEl: HTMLElement;
   constructor(app?: any) {
     super();
     this.app = app;
     this.contentEl = document.createElement("div");
     this.titleEl = document.createElement("div");
+    this.modalEl = document.createElement("div");
+    this.containerEl = document.createElement("div");
+    this.modalEl.appendChild(this.containerEl);
+    this.containerEl.appendChild(this.contentEl);
   }
   open() { this.onOpen(); }
   close() { this.onClose(); }

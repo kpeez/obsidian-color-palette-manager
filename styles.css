@@ -197,7 +197,7 @@
   padding: 2px;
 }
 
-.mcp-pickr-tray button.mcp-swatch {
+.mcp-pickr-tray .mcp-swatch-grid button.mcp-swatch {
   width: 22px;
   height: 22px;
   padding: 0;
@@ -208,7 +208,7 @@
   border-radius: 4px;
 }
 
-.mcp-pickr-tray button.mcp-swatch:hover {
+.mcp-pickr-tray .mcp-swatch-grid button.mcp-swatch:hover {
   border-color: var(--text-muted);
 }
 

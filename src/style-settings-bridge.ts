@@ -333,6 +333,22 @@ function defaultSchedule(cb: () => void): void {
   setTimeout(cb, 0);
 }
 
+export function resolvePickrApp(doc: Document, button: Element): Element | null {
+  const scope: ParentNode & Element =
+    button.closest(".style-settings-container") ?? (doc as unknown as Element);
+  const buttons = Array.from(scope.querySelectorAll(".pcr-button"));
+  const index = buttons.indexOf(button);
+  if (index >= 0) {
+    const apps = scope.querySelectorAll(".pcr-app");
+    const candidate = apps[index];
+    if (candidate?.classList.contains("visible")) return candidate;
+  }
+  return (
+    scope.querySelector(".pcr-app.visible") ??
+    doc.querySelector(".pcr-app.visible")
+  );
+}
+
 export class StyleSettingsBridge {
   private readonly store: SnapshotSource;
   private readonly doc: Document;
@@ -367,7 +383,7 @@ export class StyleSettingsBridge {
     if (!button.closest(".style-settings-container")) return;
     this.scheduleFn(() => {
       if (!this.attached) return;
-      const app = this.doc.querySelector(".pcr-app.visible");
+      const app = resolvePickrApp(this.doc, button);
       if (!app) return;
       const tray = this.ensureTray();
       const interaction = app.querySelector(".pcr-interaction");
@@ -377,7 +393,7 @@ export class StyleSettingsBridge {
         app.appendChild(tray);
       }
       this.renderTray();
-      app.dispatchEvent(new Event("scroll"));
+      app.dispatchEvent(new Event("scroll", { bubbles: true }));
     });
   };
 
@@ -411,6 +427,12 @@ export class StyleSettingsBridge {
         }) ?? null;
     } catch {
       this.unsubscribe = null;
+      this.attached = false;
+      try {
+        this.doc.removeEventListener("click", this.onDocumentClick);
+      } catch {
+        // ignore
+      }
     }
   }
 

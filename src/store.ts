@@ -72,6 +72,16 @@ export class PaletteStore {
   private lastValidSnapshotValue: PaletteSnapshot | null = null;
   private currentState: StoreState | null = null;
   private readonly listeners = new Set<(state: StoreState) => void>();
+  private queue: Promise<unknown> = Promise.resolve();
+
+  private enqueue<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(fn, fn);
+    this.queue = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
 
   constructor(
     adapter: StorageAdapter,
@@ -148,11 +158,21 @@ export class PaletteStore {
   private setState(next: StoreState): boolean {
     if (statesEqual(this.ensureState(), next)) return false;
     this.currentState = next;
-    for (const fn of [...this.listeners]) fn(next);
+    for (const fn of [...this.listeners]) {
+      try {
+        fn(next);
+      } catch {
+        // One bad listener must not skip the others or reject load/save.
+      }
+    }
     return true;
   }
 
-  async load(): Promise<StoreState> {
+  load(): Promise<StoreState> {
+    return this.enqueue(() => this.loadLocked());
+  }
+
+  private async loadLocked(): Promise<StoreState> {
     let exists: boolean;
     try {
       exists = await this.adapter.exists(this.path);
@@ -201,7 +221,11 @@ export class PaletteStore {
     return this.ensureState();
   }
 
-  async initializeFile(): Promise<StoreState> {
+  initializeFile(): Promise<StoreState> {
+    return this.enqueue(() => this.initializeFileLocked());
+  }
+
+  private async initializeFileLocked(): Promise<StoreState> {
     if (await this.adapter.exists(this.path)) {
       throw new Error(
         `palettes.yaml already exists at ${this.path}; refusing to overwrite it`,
@@ -228,7 +252,11 @@ export class PaletteStore {
     return this.ensureState();
   }
 
-  async save(draft: PaletteDraft): Promise<StoreState> {
+  save(draft: PaletteDraft): Promise<StoreState> {
+    return this.enqueue(() => this.saveLocked(draft));
+  }
+
+  private async saveLocked(draft: PaletteDraft): Promise<StoreState> {
     const current = this.ensureState();
     if (current.kind !== "ready") {
       throw new Error(
@@ -259,7 +287,7 @@ export class PaletteStore {
         error instanceof PaletteConflictError ||
         (error instanceof Error && error.name === "PaletteConflictError")
       ) {
-        await this.load();
+        await this.loadLocked();
         throw error;
       }
       throw error;
