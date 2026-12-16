@@ -24,7 +24,10 @@ export function filterPalettes(
   return snapshot.palettes.filter((palette) => wanted.has(palette.id));
 }
 
-export async function copyText(text: string): Promise<boolean> {
+export async function copyText(
+  text: string,
+  ownerDoc?: Document,
+): Promise<boolean> {
   try {
     if (
       typeof navigator !== "undefined" &&
@@ -37,13 +40,15 @@ export async function copyText(text: string): Promise<boolean> {
     // Fall through to the textarea fallback.
   }
   try {
-    if (typeof document === "undefined") return false;
-    const textarea = document.createElement("textarea");
+    const doc =
+      ownerDoc ?? (typeof document !== "undefined" ? document : null);
+    if (!doc) return false;
+    const textarea = doc.createElement("textarea");
     textarea.value = text;
     textarea.setAttribute("readonly", "");
     textarea.style.position = "fixed";
     textarea.style.opacity = "0";
-    document.body.appendChild(textarea);
+    doc.body.appendChild(textarea);
     try {
       textarea.select();
       return typeof document.execCommand === "function"
@@ -59,9 +64,24 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-async function copyWithNotice(text: string, message: string): Promise<void> {
-  const ok = await copyText(text);
-  new Notice(ok ? message : `Could not copy ${text}`);
+async function copyWithNotice(
+  text: string,
+  message: string,
+  failureLabel?: string,
+  ownerDoc?: Document,
+): Promise<boolean> {
+  const ok = await copyText(text, ownerDoc);
+  new Notice(ok ? message : `Could not copy ${failureLabel ?? text}`);
+  return ok;
+}
+
+function isSafeHttpUrl(value: string): boolean {
+  try {
+    const u = new URL(value);
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
 }
 
 function showCopiedBadge(container: HTMLElement, text: string): void {
@@ -179,12 +199,12 @@ export class PaletteViewChild extends MarkdownRenderChild {
       nameEl.textContent = palette.name;
       header.appendChild(nameEl);
 
-      if (palette.url) {
+      if (palette.url && isSafeHttpUrl(palette.url)) {
         const link = doc.createElement("a");
         link.className = "mcp-palette-link";
         link.href = palette.url;
         link.target = "_blank";
-        link.rel = "noopener";
+        link.rel = "noopener noreferrer";
         link.textContent = "↗";
         const label = `Open ${palette.name} palette`;
         link.setAttribute("aria-label", label);
@@ -204,7 +224,12 @@ export class PaletteViewChild extends MarkdownRenderChild {
       copyCssBtn.textContent = "Copy CSS";
       copyCssBtn.addEventListener("click", () => {
         const css = exportAsCss(this.store.snapshot, [palette.id]);
-        void copyWithNotice(css, `Copied CSS for ${palette.name}`);
+        void copyWithNotice(
+          css,
+          `Copied CSS for ${palette.name}`,
+          `CSS for ${palette.name}`,
+          doc,
+        );
       });
       header.appendChild(copyCssBtn);
 
@@ -217,7 +242,12 @@ export class PaletteViewChild extends MarkdownRenderChild {
           const cssVar = cssVarFor(palette.id, color.id);
           const hex = color.hex;
           const name = color.name;
-          const label = `${name} · ${hex} · ${cssVar}`;
+          let label = `${name} · ${hex} · ${cssVar}`;
+          if (contrast) {
+            const rw = contrastRatio(hex, "#FFFFFF");
+            const rb = contrastRatio(hex, "#000000");
+            label += ` · W ${rw.toFixed(1)} ${wcagGrade(rw)} · B ${rb.toFixed(1)} ${wcagGrade(rb)}`;
+          }
 
           const segment = doc.createElement("button");
           segment.type = "button";
@@ -293,24 +323,41 @@ export class PaletteViewChild extends MarkdownRenderChild {
           const ratioOnBlack = contrastRatio(hex, "#000000");
           const contrastEl = doc.createElement("span");
           contrastEl.className = "mcp-view-contrast";
-          contrastEl.textContent =
-            `W ${ratioOnWhite.toFixed(1)} ${wcagGrade(ratioOnWhite)}` +
-            ` · B ${ratioOnBlack.toFixed(1)} ${wcagGrade(ratioOnBlack)}`;
+          const whitePill = doc.createElement("span");
+          whitePill.className = "mcp-contrast-pill";
+          whitePill.textContent = `W ${ratioOnWhite.toFixed(1)} ${wcagGrade(ratioOnWhite)}`;
+          const blackPill = doc.createElement("span");
+          blackPill.className = "mcp-contrast-pill";
+          blackPill.textContent = `B ${ratioOnBlack.toFixed(1)} ${wcagGrade(ratioOnBlack)}`;
+          contrastEl.appendChild(whitePill);
+          contrastEl.appendChild(doc.createTextNode(" · "));
+          contrastEl.appendChild(blackPill);
           meta.appendChild(contrastEl);
         }
 
         varCode.addEventListener("click", (event: MouseEvent) => {
           event.stopPropagation();
-          showCopiedBadge(swatch, "Copied var");
-          void copyWithNotice(
-            `var(${cssVar})`,
-            `Copied var(${cssVar}) (${name})`,
-          );
+          void (async () => {
+            const ok = await copyWithNotice(
+              `var(${cssVar})`,
+              `Copied var(${cssVar}) (${name})`,
+              `var(${cssVar})`,
+              doc,
+            );
+            if (ok) showCopiedBadge(swatch, "Copied var");
+          })();
         });
 
         swatch.addEventListener("click", () => {
-          showCopiedBadge(swatch, "Copied hex");
-          void copyWithNotice(hex, `Copied ${hex} (${name})`);
+          void (async () => {
+            const ok = await copyWithNotice(
+              hex,
+              `Copied ${hex} (${name})`,
+              hex,
+              doc,
+            );
+            if (ok) showCopiedBadge(swatch, "Copied hex");
+          })();
         });
 
         attachColorContextMenu(swatch, hex, cssVar, name);

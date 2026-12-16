@@ -470,6 +470,8 @@ interface TrayNodes {
   hoverLabelEl: HTMLDivElement;
   gridEl: HTMLDivElement;
   activeHex: string | null;
+  selectedPaletteId: string;
+  searchText: string;
   onSelectChange: () => void;
   onSearchInput: () => void;
   onSearchKeydown: (event: Event) => void;
@@ -487,8 +489,8 @@ export class StyleSettingsBridge {
   private unsubscribe: (() => void) | null = null;
   private readonly docs = new Set<Document>();
   private readonly trays = new Map<Document, TrayNodes>();
-  private selectedPaletteId = "";
-  private searchText = "";
+  // Per-tray selection/search state lives on TrayNodes (see below), so
+  // windows do not leak filter state into each other.
 
   constructor(
     store: SnapshotSource,
@@ -531,6 +533,25 @@ export class StyleSettingsBridge {
         app.appendChild(nodes.trayEl);
       }
       this.renderTrayFor(doc, nodes);
+      // Keep the active highlight in sync when the user edits the color
+      // through Pickr itself. One watcher per app element.
+      const appEl = app as unknown as HTMLElement;
+      if (appEl.dataset && !appEl.dataset.mcpActiveWatched) {
+        appEl.dataset.mcpActiveWatched = "true";
+        app.addEventListener(
+          "input",
+          () => {
+            if (!this.attached || !this.docs.has(doc)) return;
+            if (this.trays.get(doc) !== nodes) return;
+            const next = readActiveHex(app);
+            if (next !== nodes.activeHex) {
+              nodes.activeHex = next;
+              this.renderGridFor(doc, nodes);
+            }
+          },
+          true,
+        );
+      }
       const EventCtor = doc.defaultView?.Event ?? Event;
       app.dispatchEvent(new EventCtor("scroll", { bubbles: true }));
     }, doc);
@@ -682,12 +703,14 @@ export class StyleSettingsBridge {
       hoverLabelEl: hoverLabel,
       gridEl: grid,
       activeHex: null,
+      selectedPaletteId: "",
+      searchText: "",
       onSelectChange: () => {
-        this.selectedPaletteId = select.value;
+        nodes.selectedPaletteId = select.value;
         this.renderGridFor(doc, nodes);
       },
       onSearchInput: () => {
-        this.searchText = search.value;
+        nodes.searchText = search.value;
         this.renderGridFor(doc, nodes);
       },
       onSearchKeydown: (event: Event) => {
@@ -707,13 +730,16 @@ export class StyleSettingsBridge {
             defaultNotice(APPLY_FAILURE);
             return;
           }
-          applySwatch(appEl, hex);
+          if (applySwatch(appEl, hex)) {
+            nodes.activeHex = hex.toUpperCase();
+            this.renderGridFor(doc, nodes);
+          }
         } else if (key === "Escape") {
           if (!search.value) return;
           event.preventDefault();
           event.stopPropagation();
           search.value = "";
-          this.searchText = "";
+          nodes.searchText = "";
           this.renderGridFor(doc, nodes);
         }
       },
@@ -742,7 +768,10 @@ export class StyleSettingsBridge {
           defaultNotice(APPLY_FAILURE);
           return;
         }
-        applySwatch(appEl, hex);
+        if (applySwatch(appEl, hex)) {
+          nodes.activeHex = hex.toUpperCase();
+          this.renderGridFor(doc, nodes);
+        }
       },
       onGridContextMenu: (event: Event) => {
         const target = event.target as Element | null;
@@ -810,8 +839,8 @@ export class StyleSettingsBridge {
   }
 
   private renderTrayFor(doc: Document, nodes: TrayNodes): void {
-    this.selectedPaletteId = nodes.selectEl.value || this.selectedPaletteId;
-    this.searchText = nodes.searchEl.value;
+    nodes.selectedPaletteId = nodes.selectEl.value || nodes.selectedPaletteId;
+    nodes.searchText = nodes.searchEl.value;
     this.rebuildPaletteOptionsFor(doc, nodes);
     this.renderGridFor(doc, nodes);
   }
@@ -819,8 +848,8 @@ export class StyleSettingsBridge {
   private rebuildPaletteOptionsFor(doc: Document, nodes: TrayNodes): void {
     const select = nodes.selectEl;
     const palettes = this.store.snapshot?.palettes ?? [];
-    const wanted = palettes.some((p) => p.id === this.selectedPaletteId)
-      ? this.selectedPaletteId
+    const wanted = palettes.some((p) => p.id === nodes.selectedPaletteId)
+      ? nodes.selectedPaletteId
       : "";
     while (select.firstChild) select.removeChild(select.firstChild);
     const allOption = doc.createElement("option");
@@ -834,7 +863,7 @@ export class StyleSettingsBridge {
       select.appendChild(option);
     }
     select.value = wanted;
-    this.selectedPaletteId = wanted;
+    nodes.selectedPaletteId = wanted;
   }
 
   private defaultHoverLabel(activeHex: string | null): string {
@@ -852,19 +881,19 @@ export class StyleSettingsBridge {
 
   private renderGridFor(doc: Document, nodes: TrayNodes): void {
     const { gridEl: grid, hoverLabelEl: hoverLabel, selectEl, searchEl } = nodes;
-    this.selectedPaletteId = selectEl.value;
-    this.searchText = searchEl.value;
+    nodes.selectedPaletteId = selectEl.value;
+    nodes.searchText = searchEl.value;
     hoverLabel.textContent = this.defaultHoverLabel(nodes.activeHex);
 
     while (grid.firstChild) grid.removeChild(grid.firstChild);
 
     const palettes = this.store.snapshot?.palettes ?? [];
-    const query = this.searchText.trim().toLowerCase();
+    const query = nodes.searchText.trim().toLowerCase();
 
     for (const palette of palettes) {
       if (
-        this.selectedPaletteId &&
-        palette.id !== this.selectedPaletteId
+        nodes.selectedPaletteId &&
+        palette.id !== nodes.selectedPaletteId
       ) {
         continue;
       }

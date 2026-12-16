@@ -121,6 +121,14 @@ export class PaletteSettingsTab extends PluginSettingTab {
   _visible = false;
   filterText = "";
   private lastPersistedJson: string | null = null;
+  private pendingPersistedJsons = new Set<string>();
+
+  private isOwnEcho(storeJson: string): boolean {
+    return (
+      storeJson === this.lastPersistedJson ||
+      this.pendingPersistedJsons.has(storeJson)
+    );
+  }
   private openPaletteIds: Set<string> | null = null;
 
   constructor(app: any, plugin: any, store: PaletteStoreLike) {
@@ -190,7 +198,7 @@ export class PaletteSettingsTab extends PluginSettingTab {
       const storeJson = JSON.stringify(this.storeSnapshot());
       const draftJson = JSON.stringify(this.draft);
       // Echo of our own save keeps the draft; a different snapshot is external.
-      if (storeJson !== draftJson && storeJson !== this.lastPersistedJson) {
+      if (storeJson !== draftJson && !this.isOwnEcho(storeJson)) {
         this.draft = null;
         this.lastPersistedJson = null;
       }
@@ -203,7 +211,7 @@ export class PaletteSettingsTab extends PluginSettingTab {
     const snapshotJson = JSON.stringify(snapshot);
     if (this.draft) {
       const draftJson = JSON.stringify(this.draft);
-      if (snapshotJson !== draftJson && snapshotJson !== this.lastPersistedJson) {
+      if (snapshotJson !== draftJson && !this.isOwnEcho(snapshotJson)) {
         this.draft = draftFromSnapshot(snapshot);
         this.lastPersistedJson = snapshotJson;
       }
@@ -227,18 +235,25 @@ export class PaletteSettingsTab extends PluginSettingTab {
       }
     }
     // Record before awaiting so a synchronous echo is recognised as ours.
-    this.lastPersistedJson = JSON.stringify(toSave);
+    // Track every in-flight save: overlapping persistDraft() calls must not
+    // let an earlier save's echo look like an external change.
+    const persistedJson = JSON.stringify(toSave);
+    this.lastPersistedJson = persistedJson;
+    this.pendingPersistedJsons.add(persistedJson);
     try {
       await this.store.save(cloneSnapshot(toSave));
     } catch (e) {
       if (isConflictError(e)) {
         new Notice("palettes.yaml changed on disk. Reloaded latest version.");
+        this.draft = null;
+        this.lastPersistedJson = null;
+        this.render();
       } else {
+        // Keep the draft so in-progress edits survive a validation error.
         new Notice((e as Error)?.message ?? String(e));
       }
-      this.draft = null;
-      this.lastPersistedJson = null;
-      this.render();
+    } finally {
+      this.pendingPersistedJsons.delete(persistedJson);
     }
   }
 
@@ -387,6 +402,15 @@ export class PaletteSettingsTab extends PluginSettingTab {
     const container = this.containerEl as unknown as HTMLElement;
     if (!container) return;
     renderDoc = container.ownerDocument ?? document;
+    // Preserve filter focus/caret across a full rebuild (e.g. a store
+    // notification while the user is typing in the filter).
+    const activeFilter = container.querySelector<HTMLInputElement>(
+      ".mcp-settings-filter",
+    );
+    const filterWasFocused =
+      !!activeFilter &&
+      activeFilter.ownerDocument?.activeElement === activeFilter;
+    const filterCaret = filterWasFocused ? activeFilter.selectionStart : null;
     clearElement(container);
     addManageClass(container);
 
@@ -512,6 +536,22 @@ export class PaletteSettingsTab extends PluginSettingTab {
     const palettesWrap = el("div", "mcp-palettes");
     this.renderPaletteList(palettesWrap);
     container.appendChild(palettesWrap);
+
+    if (filterWasFocused) {
+      const newFilter = container.querySelector<HTMLInputElement>(
+        ".mcp-settings-filter",
+      );
+      if (newFilter) {
+        newFilter.focus();
+        try {
+          if (filterCaret !== null) {
+            newFilter.setSelectionRange(filterCaret, filterCaret);
+          }
+        } catch {
+          // Selection was not applicable; focus alone still helps.
+        }
+      }
+    }
   }
 
   private async reload(): Promise<void> {

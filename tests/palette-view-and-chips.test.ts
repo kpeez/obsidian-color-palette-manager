@@ -5,10 +5,12 @@ import { PaletteViewChild } from "../src/palette-view";
 import {
   ColorChipWidget,
   InlineChipsManager,
+  advanceFence,
   createInlineChipsEditorExtension,
   createInlineChipsPostProcessor,
   findInlineColorTokens,
 } from "../src/inline-chips";
+import { EditorState } from "@codemirror/state";
 
 const SNAPSHOT: PaletteSnapshot = {
   version: 1,
@@ -136,6 +138,63 @@ describe("findInlineColorTokens", () => {
     expect(tokens).toHaveLength(1);
     expect(tokens[0].text).toBe("--palette-personal-klein-blue");
   });
+
+  it("rejects a variable glued to a preceding identifier character", () => {
+    expect(
+      findInlineColorTokens("x--palette-personal-klein-blue", SNAPSHOT),
+    ).toHaveLength(0);
+  });
+
+  it("resolves a snapshot variable whose color id ends in a hyphen", () => {
+    const snap: PaletteSnapshot = {
+      version: 1,
+      palettes: [
+        {
+          id: "a",
+          name: "A",
+          colors: [{ id: "b-", name: "B dash", hex: "#112233" }],
+        },
+      ],
+    };
+    const tokens = findInlineColorTokens("use --palette-a-b- here", snap);
+    expect(tokens).toHaveLength(1);
+    expect(tokens[0].cssVar).toBe("--palette-a-b-");
+    expect(tokens[0].hex).toBe("#112233");
+  });
+
+  it("still resolves when prose appends a dash after the token", () => {
+    const tokens = findInlineColorTokens(
+      "--palette-personal-klein-blue-",
+      SNAPSHOT,
+    );
+    expect(tokens).toHaveLength(1);
+    expect(tokens[0].text).toBe("--palette-personal-klein-blue");
+  });
+});
+
+describe("advanceFence", () => {
+  it("handles tilde fences and mismatched fence lengths", () => {
+    let r = advanceFence(null, "~~~ts");
+    expect(r.isFence).toBe(true);
+    r = advanceFence(r.state, "```");
+    expect(r.isFence).toBe(false);
+    expect(r.state).not.toBeNull();
+    r = advanceFence(r.state, "~~~~");
+    expect(r.isFence).toBe(true);
+    expect(r.state).toBeNull();
+  });
+
+  it("requires a clean closing fence and tolerates longer closers", () => {
+    let r = advanceFence(null, "````markdown");
+    expect(r.isFence).toBe(true);
+    r = advanceFence(r.state, "```");
+    expect(r.isFence).toBe(false);
+    r = advanceFence(r.state, "```` info");
+    expect(r.isFence).toBe(false);
+    r = advanceFence(r.state, "`````");
+    expect(r.isFence).toBe(true);
+    expect(r.state).toBeNull();
+  });
 });
 
 describe("createInlineChipsPostProcessor", () => {
@@ -219,7 +278,7 @@ describe("createInlineChipsPostProcessor", () => {
 });
 
 describe("inline chips CM6 helpers", () => {
-  it("manager exposes a compartment extension and refresh dispatches a reconfigure", () => {
+  it("manager refresh reconfigures a real EditorState without duplicate-compartment errors", () => {
     const manager = new InlineChipsManager({ snapshot: SNAPSHOT }, () => true);
     expect(manager.compartment).toBeDefined();
     expect(manager.extension).toBeDefined();
@@ -227,18 +286,31 @@ describe("inline chips CM6 helpers", () => {
       createInlineChipsEditorExtension({ snapshot: SNAPSHOT }, () => true),
     ).toBeDefined();
 
-    const dispatch = vi.fn();
-    manager.refresh({ dispatch } as never);
-    expect(dispatch).toHaveBeenCalledTimes(1);
-    expect(dispatch.mock.calls[0][0].effects).toBeDefined();
+    // Apply the reconfigure effect to a real CM6 state: nesting the same
+    // compartment twice (compartment.of(inner) passed to reconfigure)
+    // throws "Duplicate use of compartment in extensions" here.
+    let state = EditorState.create({
+      doc: "#002FA7",
+      extensions: [manager.extension],
+    });
+    const fakeView = {
+      dispatch: (spec: { effects?: unknown }) => {
+        state = state.update({ effects: spec.effects as never }).state;
+      },
+    };
+    expect(() => manager.refresh(fakeView as never)).not.toThrow();
+    // Refreshing twice must stay valid too.
+    expect(() => manager.refresh(fakeView as never)).not.toThrow();
   });
 
-  it("ColorChipWidget compares by hex and copy text and renders a chip span", () => {
+  it("ColorChipWidget compares by hex, copy text and title, and renders a chip span", () => {
     const a = new ColorChipWidget("#002FA7", "#002FA7", "Klein blue");
     const b = new ColorChipWidget("#002FA7", "#002FA7", "Other title");
     const c = new ColorChipWidget("#FFFFFF", "#FFFFFF", "Klein blue");
-    expect(a.eq(b as never)).toBe(true);
+    const same = new ColorChipWidget("#002FA7", "#002FA7", "Klein blue");
+    expect(a.eq(b as never)).toBe(false);
     expect(a.eq(c as never)).toBe(false);
+    expect(a.eq(same as never)).toBe(true);
 
     const dom = a.toDOM({ dom: document.createElement("div") } as never);
     expect(dom.className).toContain("mcp-inline-chip");
@@ -289,10 +361,10 @@ describe("PaletteViewChild upgrades", () => {
     expect(swatch).not.toBeNull();
 
     swatch!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await flush();
     const badge = swatch!.querySelector(".mcp-copied-badge");
     expect(badge).not.toBeNull();
     expect(badge!.textContent).toBe("Copied hex");
-    await flush();
     expect(writeText).toHaveBeenCalledWith("#002FA7");
     expect(noticeMessages().join("\n")).toContain("Copied #002FA7 (Klein blue)");
 
@@ -309,10 +381,10 @@ describe("PaletteViewChild upgrades", () => {
     expect(varCode).not.toBeNull();
 
     varCode!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await flush();
     const badge = swatch!.querySelector(".mcp-copied-badge");
     expect(badge).not.toBeNull();
     expect(badge!.textContent).toBe("Copied var");
-    await flush();
     expect(writeText).toHaveBeenCalledWith(
       "var(--palette-personal-klein-blue)",
     );
@@ -375,6 +447,14 @@ describe("PaletteViewChild upgrades", () => {
     await flush();
     expect(writeText).toHaveBeenCalledWith("#002FA7");
     expect(noticeMessages().join("\n")).toContain("Copied #002FA7 (Klein blue)");
+  });
+
+  it("layout strip with contrast:true annotates segment titles", () => {
+    const el = render("layout: strip\ncontrast: true\npalettes: [personal]");
+    const segment = el.querySelector<HTMLElement>(".mcp-strip-segment");
+    expect(segment).not.toBeNull();
+    expect(segment!.title).toMatch(/W [\d.]+ (AAA|AA|AA Large|Fail)/);
+    expect(segment!.title).toMatch(/B [\d.]+ (AAA|AA|AA Large|Fail)/);
   });
 
   it("strip context menu offers Copy hex and Copy CSS variable", async () => {

@@ -78,6 +78,7 @@ function buttonEl(
 export class ImportPaletteModal extends Modal {
   private readonly store: AnyStore;
   private preview: ImportPreview | null = null;
+  private unsubscribe: (() => void) | null = null;
 
   constructor(app: any, store: AnyStore) {
     super(app);
@@ -219,6 +220,17 @@ export class ImportPaletteModal extends Modal {
     textarea.addEventListener("input", updatePreview);
     textarea.addEventListener("paste", updatePreview);
 
+    // Re-evaluate the ready gate if the store state changes while open.
+    const maybeSubscribe = (this.store as any)?.subscribe;
+    if (typeof maybeSubscribe === "function") {
+      try {
+        this.unsubscribe =
+          maybeSubscribe.call(this.store, () => updatePreview()) ?? null;
+      } catch {
+        this.unsubscribe = null;
+      }
+    }
+
     importBtn.addEventListener("click", () => {
       void (async () => {
         const preview = this.preview;
@@ -256,7 +268,8 @@ export class ImportPaletteModal extends Modal {
             paletteName = palette.name;
             const taken = new Set(palette.colors.map((c) => c.id));
             for (const c of preview.colors) {
-              const id = uniqueId(slugifyId(c.name), taken);
+              // Preserve the preview ID; uniquify against the target palette.
+              const id = uniqueId(c.id, taken);
               taken.add(id);
               palette.colors.push({ id, name: c.name, hex: c.hex });
             }
@@ -274,6 +287,12 @@ export class ImportPaletteModal extends Modal {
   }
 
   onClose(): void {
+    try {
+      this.unsubscribe?.();
+    } catch {
+      // Ignore a failing unsubscribe.
+    }
+    this.unsubscribe = null;
     clearElement(this.contentEl);
   }
 }

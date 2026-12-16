@@ -48,7 +48,7 @@ export default class ManageColorPalettesPlugin extends Plugin {
     }
   }
   private bridge: StyleSettingsBridge | null = null;
-  private styleEl: HTMLStyleElement | null = null;
+  private styleEls = new Map<Document, HTMLStyleElement>();
   private lastCssText = "";
   private unsubscribe: (() => void) | null = null;
   private focusTimer: ReturnType<typeof setTimeout> | null = null;
@@ -80,12 +80,13 @@ export default class ManageColorPalettesPlugin extends Plugin {
     });
     await this.store.load();
 
-    this.styleEl = document.createElement("style");
-    this.styleEl.id = "manage-color-palettes-vars";
-    document.head.appendChild(this.styleEl);
+    this.ensureStyleEl(document);
 
     this.unsubscribe = this.store.subscribe((state) => {
-      if (this.applyCss(state.snapshot)) this.refreshEditors();
+      this.applyCss(state.snapshot);
+      // Name-only edits change chip tooltips even when the CSS text is
+      // unchanged, so refresh editors on every snapshot change.
+      this.refreshEditors();
     });
 
     this.bridge = new StyleSettingsBridge(this.store);
@@ -94,12 +95,14 @@ export default class ManageColorPalettesPlugin extends Plugin {
     this.installSettingWindowHooks();
     this.registerEvent(
       this.app.workspace.on("window-open", (_workspaceWindow, win) => {
+        this.ensureStyleEl(win.document);
         this.bridge?.attachDocument(win.document);
       }),
     );
     this.registerEvent(
       this.app.workspace.on("window-close", (_workspaceWindow, win) => {
         this.bridge?.detachDocument(win.document);
+        this.removeStyleEl(win.document);
       }),
     );
 
@@ -191,7 +194,10 @@ export default class ManageColorPalettesPlugin extends Plugin {
     this.attachSettingWindow();
     this.app.workspace.iterateAllLeaves((leaf) => {
       const leafDoc = leaf.view?.containerEl?.ownerDocument;
-      if (leafDoc) this.bridge?.attachDocument(leafDoc);
+      if (leafDoc) {
+        this.ensureStyleEl(leafDoc);
+        this.bridge?.attachDocument(leafDoc);
+      }
     });
   }
 
@@ -211,12 +217,14 @@ export default class ManageColorPalettesPlugin extends Plugin {
       this.bridge?.detachDocument(this.settingPopoutDoc);
     }
     this.settingPopoutDoc = doc !== document ? doc : null;
+    this.ensureStyleEl(doc);
     this.bridge?.attachDocument(doc);
   }
 
   private detachSettingWindow(): void {
     if (this.settingPopoutDoc && this.settingPopoutDoc !== document) {
       this.bridge?.detachDocument(this.settingPopoutDoc);
+      this.removeStyleEl(this.settingPopoutDoc);
     }
     this.settingPopoutDoc = null;
   }
@@ -256,12 +264,26 @@ export default class ManageColorPalettesPlugin extends Plugin {
     };
   }
 
+  private ensureStyleEl(doc: Document): void {
+    if (this.styleEls.has(doc)) return;
+    const el = doc.createElement("style");
+    el.id = "manage-color-palettes-vars";
+    el.textContent = this.lastCssText;
+    (doc.head ?? doc.documentElement)?.appendChild(el);
+    this.styleEls.set(doc, el);
+  }
+
+  private removeStyleEl(doc: Document): void {
+    this.styleEls.get(doc)?.remove();
+    this.styleEls.delete(doc);
+  }
+
   private applyCss(snapshot: PaletteSnapshot): boolean {
     const css = compileCssVars(snapshot);
     if (css === this.lastCssText) return false;
     this.lastCssText = css;
-    if (this.styleEl) {
-      this.styleEl.textContent = css;
+    for (const el of this.styleEls.values()) {
+      el.textContent = css;
     }
     this.app.workspace.trigger("css-change");
     return true;
@@ -277,9 +299,9 @@ export default class ManageColorPalettesPlugin extends Plugin {
     this.unsubscribe = null;
     this.bridge?.destroy();
     this.bridge = null;
-    if (this.styleEl) {
-      this.styleEl.remove();
-      this.styleEl = null;
+    if (this.styleEls.size > 0) {
+      for (const el of this.styleEls.values()) el.remove();
+      this.styleEls.clear();
       this.app.workspace.trigger("css-change");
     }
   }

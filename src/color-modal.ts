@@ -108,12 +108,15 @@ export class ColorPickerModal extends FuzzySuggestModal<ColorChoice> {
   }
 
   onChooseItem(item: ColorChoice): void {
-    if (this.onChoose) {
-      this.onChoose(item);
-    } else {
-      void copyColorChoice(item, this.mode);
+    try {
+      if (this.onChoose) {
+        this.onChoose(item);
+      } else {
+        void copyColorChoice(item, this.mode);
+      }
+    } finally {
+      this.close();
     }
-    this.close();
   }
 
   renderSuggestion(match: FuzzyMatch<ColorChoice>, el: HTMLElement): void {

@@ -65,12 +65,12 @@ export function exportAsDesignTokens(
   const obj: Record<
     string,
     Record<string, { $type: string; $value: string; $description: string }>
-  > = {};
+  > = Object.create(null);
   for (const palette of palettes) {
     const group: Record<
       string,
       { $type: string; $value: string; $description: string }
-    > = {};
+    > = Object.create(null);
     for (const color of palette.colors) {
       group[color.id] = {
         $type: "color",

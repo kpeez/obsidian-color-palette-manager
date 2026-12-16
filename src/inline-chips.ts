@@ -41,10 +41,12 @@ interface SnapshotColor {
   cssVar: string;
 }
 
-function indexSnapshot(snapshot: PaletteSnapshot): {
+export interface InlineSnapshotIndex {
   byCssVar: Map<string, SnapshotColor>;
   byHex: Map<string, SnapshotColor>;
-} {
+}
+
+export function buildInlineIndex(snapshot: PaletteSnapshot): InlineSnapshotIndex {
   const byCssVar = new Map<string, SnapshotColor>();
   const byHex = new Map<string, SnapshotColor>();
   for (const palette of snapshot.palettes) {
@@ -69,18 +71,36 @@ function indexSnapshot(snapshot: PaletteSnapshot): {
 export function findInlineColorTokens(
   text: string,
   snapshot: PaletteSnapshot,
+  index?: InlineSnapshotIndex,
 ): InlineColorToken[] {
   if (!text) return [];
-  const { byCssVar, byHex } = indexSnapshot(snapshot);
+  const { byCssVar, byHex } = index ?? buildInlineIndex(snapshot);
   const tokens: InlineColorToken[] = [];
 
   VAR_PATTERN.lastIndex = 0;
   for (const match of text.matchAll(VAR_PATTERN)) {
-    const raw = match[0];
-    const trimmed = raw.replace(/-+$/, "");
-    if (!trimmed) continue;
-    const entry = byCssVar.get(trimmed);
-    if (!entry) continue;
+    const start0 = match.index;
+    const prev = start0 > 0 ? text[start0 - 1] : "";
+    // Left boundary: do not match inside a longer identifier such as
+    // `x--palette-...`.
+    if (prev && /[A-Za-z0-9_-]/.test(prev)) continue;
+    // A color id may legally end in `-`, and prose may append a dash after
+    // a token. Prefer the longest candidate that resolves in the snapshot,
+    // then progressively shorter candidates (dropping trailing hyphens).
+    let trimmed: string | null = null;
+    let entry: SnapshotColor | undefined;
+    let candidate = match[0];
+    while (candidate.length > "--palette-".length) {
+      const hit = byCssVar.get(candidate);
+      if (hit) {
+        trimmed = candidate;
+        entry = hit;
+        break;
+      }
+      if (!candidate.endsWith("-")) break;
+      candidate = candidate.slice(0, -1);
+    }
+    if (!trimmed || !entry) continue;
     tokens.push({
       start: match.index,
       end: match.index + trimmed.length,
@@ -131,7 +151,10 @@ export function findInlineColorTokens(
   return result;
 }
 
-export async function copyChipText(text: string): Promise<boolean> {
+export async function copyChipText(
+  text: string,
+  ownerDoc?: Document,
+): Promise<boolean> {
   try {
     if (
       typeof navigator !== "undefined" &&
@@ -144,13 +167,14 @@ export async function copyChipText(text: string): Promise<boolean> {
     // Fall through to the textarea fallback.
   }
   try {
-    if (typeof document === "undefined") return false;
-    const textarea = document.createElement("textarea");
+    const doc = ownerDoc ?? (typeof document !== "undefined" ? document : null);
+    if (!doc) return false;
+    const textarea = doc.createElement("textarea");
     textarea.value = text;
     textarea.setAttribute("readonly", "");
     textarea.style.position = "fixed";
     textarea.style.opacity = "0";
-    document.body.appendChild(textarea);
+    doc.body.appendChild(textarea);
     try {
       textarea.select();
       return typeof document.execCommand === "function"
@@ -166,8 +190,11 @@ export async function copyChipText(text: string): Promise<boolean> {
   }
 }
 
-async function copyChipWithNotice(text: string): Promise<void> {
-  const ok = await copyChipText(text);
+async function copyChipWithNotice(
+  text: string,
+  ownerDoc?: Document,
+): Promise<void> {
+  const ok = await copyChipText(text, ownerDoc);
   new Notice(ok ? `Copied ${text}` : `Could not copy ${text}`);
 }
 
@@ -196,6 +223,7 @@ export function createInlineChipsPostProcessor(
   return (el: HTMLElement): void => {
     if (!isEnabled()) return;
     const doc = el.ownerDocument ?? document;
+    const index = buildInlineIndex(store.snapshot);
     const walker = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     const textNodes: Text[] = [];
     let node: Node | null;
@@ -210,7 +238,7 @@ export function createInlineChipsPostProcessor(
       if (parentEl.closest(SKIP_SELECTOR)) continue;
       const text = textNode.nodeValue ?? "";
       if (!text) continue;
-      const tokens = findInlineColorTokens(text, store.snapshot);
+      const tokens = findInlineColorTokens(text, store.snapshot, index);
       if (tokens.length === 0) continue;
 
       const fragment = doc.createDocumentFragment();
@@ -230,7 +258,7 @@ export function createInlineChipsPostProcessor(
         chip.addEventListener("click", (event: MouseEvent) => {
           event.preventDefault();
           event.stopPropagation();
-          void copyChipWithNotice(copyTextValue);
+          void copyChipWithNotice(copyTextValue, doc);
         });
         fragment.appendChild(chip);
         fragment.appendChild(doc.createTextNode(token.text));
@@ -260,7 +288,8 @@ export class ColorChipWidget extends WidgetType {
     return (
       other instanceof ColorChipWidget &&
       other.hex === this.hex &&
-      other.copyText === this.copyText
+      other.copyText === this.copyText &&
+      other.title === this.title
     );
   }
 
@@ -274,14 +303,43 @@ export class ColorChipWidget extends WidgetType {
     chip.addEventListener("click", (event: MouseEvent) => {
       event.preventDefault();
       event.stopPropagation();
-      void copyChipWithNotice(this.copyText);
+      void copyChipWithNotice(this.copyText, doc);
     });
     return chip;
   }
 }
 
-function isFenceLine(lineText: string): boolean {
-  return lineText.trimStart().startsWith("```");
+export interface FenceState {
+  char: "`" | "~";
+  len: number;
+}
+
+export function fenceDelimiter(lineText: string): FenceState | null {
+  const m = lineText.match(/^\s{0,3}(`{3,}|~{3,})/);
+  if (!m) return null;
+  return { char: m[1][0] as "`" | "~", len: m[1].length };
+}
+
+/** Advance fence state for one line. Returns the new state and whether the line is a fence delimiter. */
+export function advanceFence(
+  state: FenceState | null,
+  lineText: string,
+): { state: FenceState | null; isFence: boolean } {
+  const delim = fenceDelimiter(lineText);
+  if (!delim) return { state, isFence: false };
+  if (!state) {
+    // Opening fence: a backtick fence's info string may not contain backticks.
+    if (delim.char === "`" && lineText.includes("`", lineText.indexOf(delim.char) + delim.len)) {
+      return { state, isFence: false };
+    }
+    return { state: delim, isFence: true };
+  }
+  if (delim.char === state.char && delim.len >= state.len) {
+    // Closing fence: nothing but whitespace after the delimiter run.
+    const rest = lineText.slice(lineText.indexOf(delim.char) + delim.len).trim();
+    if (rest === "") return { state: null, isFence: true };
+  }
+  return { state, isFence: false };
 }
 
 function buildDecorations(
@@ -296,12 +354,14 @@ function buildDecorations(
 
   const doc = view.state.doc;
   const firstLine = doc.lineAt(ranges[0].from);
+  const index = buildInlineIndex(store.snapshot);
 
-  let inFence = false;
+  let fence: FenceState | null = null;
   for (let n = 1; n < firstLine.number; n++) {
-    if (isFenceLine(doc.line(n).text)) inFence = !inFence;
+    fence = advanceFence(fence, doc.line(n).text).state;
   }
 
+  let scannedUpTo = firstLine.number - 1;
   for (const range of ranges) {
     const fromLine = doc.lineAt(range.from).number;
     let toPos = range.to;
@@ -311,14 +371,17 @@ function buildDecorations(
     }
     const toLine = doc.lineAt(Math.max(range.from, toPos)).number;
 
+    // Advance fence state across any gap between visible ranges.
+    for (let n = scannedUpTo + 1; n < fromLine; n++) {
+      fence = advanceFence(fence, doc.line(n).text).state;
+    }
+
     for (let n = fromLine; n <= toLine; n++) {
       const line = doc.line(n);
-      if (isFenceLine(line.text)) {
-        inFence = !inFence;
-        continue;
-      }
-      if (inFence) continue;
-      const tokens = findInlineColorTokens(line.text, store.snapshot);
+      const adv = advanceFence(fence, line.text);
+      fence = adv.state;
+      if (adv.isFence || fence) continue;
+      const tokens = findInlineColorTokens(line.text, store.snapshot, index);
       for (const token of tokens) {
         const widget = new ColorChipWidget(
           token.hex,
@@ -332,6 +395,7 @@ function buildDecorations(
         );
       }
     }
+    scannedUpTo = toLine;
   }
   return builder.finish();
 }
@@ -390,8 +454,13 @@ export class InlineChipsManager {
   }
 
   refresh(view: EditorView): void {
+    // reconfigure() takes the compartment's inner extension. Passing
+    // this.extension (compartment.of(inner)) would nest the same
+    // compartment twice and throw "Duplicate use of compartment".
     view.dispatch({
-      effects: this.compartment.reconfigure(this.extension),
+      effects: this.compartment.reconfigure(
+        createInlineChipsEditorExtension(this.store, this.isEnabled),
+      ),
     });
   }
 }

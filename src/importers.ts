@@ -365,18 +365,24 @@ export function parsePaletteImport(
     return { format: "unknown", colors: [], skippedLines: 0, warnings };
   }
 
-  const coolorsColors = parseCoolors(raw, taken);
-  if (coolorsColors) {
-    return { format: "coolors", colors: coolorsColors, skippedLines: 0, warnings };
-  }
-
-  const css = parseCss(raw, taken, warnings);
-  if (css.found) {
-    return { format: "css", colors: css.colors, skippedLines: 0, warnings };
-  }
-
   const trimmed = raw.trim();
-  if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+  // JSON-shaped input first: a JSON payload may legitimately contain
+  // Coolors URLs or CSS-like strings in descriptions, and must not be
+  // misclassified by the Coolors/CSS scanners below.
+  const jsonShaped = trimmed.startsWith("{") || trimmed.startsWith("[");
+  if (!jsonShaped) {
+    const coolorsColors = parseCoolors(raw, taken);
+    if (coolorsColors) {
+      return { format: "coolors", colors: coolorsColors, skippedLines: 0, warnings };
+    }
+
+    const css = parseCss(raw, taken, warnings);
+    if (css.found) {
+      return { format: "css", colors: css.colors, skippedLines: 0, warnings };
+    }
+  }
+
+  if (jsonShaped) {
     try {
       const data = JSON.parse(trimmed) as unknown;
       const collected: CollectedColor[] = [];

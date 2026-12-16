@@ -296,10 +296,8 @@ export function updateYamlDocument(
     doc = parseDocument("");
   }
   if (doc.errors.length > 0 || !isMap(doc.contents)) {
-    // Start clean if the previous source was not a usable mapping.
-    if (!isMap(doc.contents)) {
-      doc = parseDocument("version: 1\npalettes: []\n");
-    }
+    // Start clean if the previous source had parse errors or was not a mapping.
+    doc = parseDocument("version: 1\npalettes: []\n");
   }
 
   const contents = doc.contents as YAMLMap;

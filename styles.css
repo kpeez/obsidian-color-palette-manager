@@ -570,7 +570,7 @@
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
-  margin: 8px 0;
+  margin: 2px 0 0;
   font-size: var(--font-ui-smaller);
   color: var(--text-muted);
 }

@@ -105,6 +105,28 @@ describe("importers: coolors", () => {
     const preview = parsePaletteImport("coolors.co/002fa7-ffffff", new Set(["color-1"]));
     expect(preview.colors.map((c) => c.id)).toEqual(["color-1-2", "color-2"]);
   });
+
+  it("JSON containing a coolors URL is parsed as JSON, not coolors", () => {
+    const preview = parsePaletteImport(
+      JSON.stringify({
+        source: "https://coolors.co/002fa7-ffffff",
+        name: "Klein blue",
+        hex: "#002FA7",
+      }),
+    );
+    expect(preview.format).toBe("json");
+    expect(preview.colors).toHaveLength(1);
+    expect(preview.colors[0].hex).toBe("#002FA7");
+    expect(preview.colors[0].name).toBe("Klein blue");
+  });
+
+  it("JSON containing a CSS-like string is parsed as JSON, not css", () => {
+    const preview = parsePaletteImport(
+      JSON.stringify({ note: "--color-red: #FF0000", hex: "#00FF00" }),
+    );
+    expect(preview.format).toBe("json");
+    expect(preview.colors.map((c) => c.hex)).toEqual(["#00FF00"]);
+  });
 });
 
 describe("importers: css custom properties", () => {
