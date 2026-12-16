@@ -75,6 +75,13 @@ async function copyWithNotice(
   return ok;
 }
 
+/** Display "W <ratio> <grade>" grading the rounded ratio shown, so the
+ *  printed number and grade never contradict each other at boundaries. */
+function contrastPart(label: "W" | "B", ratio: number): string {
+  const shown = Number(ratio.toFixed(1));
+  return `${label} ${shown.toFixed(1)} ${wcagGrade(shown)}`;
+}
+
 function isSafeHttpUrl(value: string): boolean {
   try {
     const u = new URL(value);
@@ -246,7 +253,7 @@ export class PaletteViewChild extends MarkdownRenderChild {
           if (contrast) {
             const rw = contrastRatio(hex, "#FFFFFF");
             const rb = contrastRatio(hex, "#000000");
-            label += ` · W ${rw.toFixed(1)} ${wcagGrade(rw)} · B ${rb.toFixed(1)} ${wcagGrade(rb)}`;
+            label += ` · ${contrastPart("W", rw)} · ${contrastPart("B", rb)}`;
           }
 
           const segment = doc.createElement("button");
@@ -325,10 +332,10 @@ export class PaletteViewChild extends MarkdownRenderChild {
           contrastEl.className = "mcp-view-contrast";
           const whitePill = doc.createElement("span");
           whitePill.className = "mcp-contrast-pill";
-          whitePill.textContent = `W ${ratioOnWhite.toFixed(1)} ${wcagGrade(ratioOnWhite)}`;
+          whitePill.textContent = contrastPart("W", ratioOnWhite);
           const blackPill = doc.createElement("span");
           blackPill.className = "mcp-contrast-pill";
-          blackPill.textContent = `B ${ratioOnBlack.toFixed(1)} ${wcagGrade(ratioOnBlack)}`;
+          blackPill.textContent = contrastPart("B", ratioOnBlack);
           contrastEl.appendChild(whitePill);
           contrastEl.appendChild(doc.createTextNode(" · "));
           contrastEl.appendChild(blackPill);

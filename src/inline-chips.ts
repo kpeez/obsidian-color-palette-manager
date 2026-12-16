@@ -30,7 +30,7 @@ export interface InlineColorToken {
 const VAR_PATTERN = /--palette-[a-z][a-z0-9-]*-[a-z][a-z0-9-]*/g;
 const HEX_PATTERN = /#[0-9a-fA-F]{6}(?![0-9a-fA-F])/g;
 const SKIP_SELECTOR =
-  "pre, .palette-view, .manage-color-palettes, a[href^='#'], .mcp-inline-chip";
+  "pre, .palette-view, .manage-color-palettes, a, .mcp-inline-chip";
 
 interface SnapshotColor {
   name: string;
@@ -119,7 +119,7 @@ export function findInlineColorTokens(
   for (const match of text.matchAll(HEX_PATTERN)) {
     const start = match.index;
     const prev = start > 0 ? text[start - 1] : "";
-    if (prev && /[A-Za-z0-9_&]/.test(prev)) continue;
+    if (prev && /[A-Za-z0-9_&#]/.test(prev)) continue;
     const hex = match[0].toUpperCase();
     const entry = byHex.get(hex);
     tokens.push({
@@ -251,7 +251,10 @@ export function createInlineChipsPostProcessor(
         }
         const chip = doc.createElement("span");
         chip.className = "mcp-inline-chip";
-        chip.style.setProperty("--mcp-chip", token.hex);
+        chip.style.setProperty(
+          "--mcp-chip",
+          token.cssVar ? `var(${token.cssVar}, ${token.hex})` : token.hex,
+        );
         chip.title = chipTitle(token);
         const copyTextValue = chipCopyText(token);
         chip.dataset.copy = copyTextValue;

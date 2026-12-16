@@ -105,6 +105,45 @@ describe("settings tab: summary dots", () => {
   });
 });
 
+describe("settings tab: open state", () => {
+  it("opens the first palette by default and keeps others closed", () => {
+    const { tab } = makeTab(baseSnapshot());
+    const blocks = tab.containerEl.querySelectorAll<HTMLDetailsElement>(
+      ".mcp-palette-block",
+    );
+    expect(blocks).toHaveLength(2);
+    expect(blocks[0].open).toBe(true);
+    expect(blocks[1].open).toBe(false);
+  });
+
+  it("a newly added palette renders open after re-render", async () => {
+    const { tab } = makeTab(baseSnapshot());
+    const nameInput = tab.containerEl.querySelector<HTMLInputElement>(
+      ".mcp-new-palette-name",
+    )!;
+    nameInput.value = "Fresh palette";
+    tab.containerEl
+      .querySelector<HTMLButtonElement>(".mcp-add-palette-button")!
+      .click();
+    await Promise.resolve();
+    const blocks = tab.containerEl.querySelectorAll<HTMLDetailsElement>(
+      ".mcp-palette-block",
+    );
+    expect(blocks).toHaveLength(3);
+    expect(blocks[2].open).toBe(true);
+    // Open state survives a further full re-render.
+    tab.render();
+    tab.containerEl
+      .querySelectorAll<HTMLDetailsElement>(".mcp-palette-block")[2]
+      .open;
+    expect(
+      tab.containerEl.querySelectorAll<HTMLDetailsElement>(
+        ".mcp-palette-block",
+      )[2].open,
+    ).toBe(true);
+  });
+});
+
 describe("settings tab: filter", () => {
   it("filters palettes by color and keeps the filter input node", () => {
     const { tab } = makeTab(baseSnapshot());

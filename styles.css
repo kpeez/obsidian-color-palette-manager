@@ -478,6 +478,8 @@
   display: flex;
   overflow-x: auto;
   margin: 8px 0 16px;
+  /* Room for the segment hover lift so it is not clipped. */
+  padding-top: 4px;
 }
 
 .manage-color-palettes .mcp-strip-segment {
@@ -583,6 +585,11 @@
   background: var(--background-secondary);
   color: var(--text-normal);
   white-space: nowrap;
+}
+
+/* Inline chips switched off in settings: hide already-rendered chips. */
+body.mcp-inline-chips-off .mcp-inline-chip {
+  display: none !important;
 }
 
 /* Inline chips in notes (unscoped: chips appear outside palette views) */

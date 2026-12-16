@@ -120,6 +120,32 @@ describe("importers: coolors", () => {
     expect(preview.colors[0].name).toBe("Klein blue");
   });
 
+  it("malformed CSS hex tokens are rejected, not truncated", () => {
+    const preview = parsePaletteImport(
+      ":root { --bad-one: #abcxyz; --bad-two: #1234567; --good: #112233; }",
+    );
+    expect(preview.format).toBe("css");
+    expect(preview.colors.map((c) => c.hex)).toEqual(["#112233"]);
+    expect(preview.warnings.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("commented-out CSS declarations are ignored", () => {
+    const preview = parsePaletteImport(
+      "/* --old: #FF0000; */\n:root { --live: #00FF00; }",
+    );
+    expect(preview.colors.map((c) => c.hex)).toEqual(["#00FF00"]);
+  });
+
+  it("lookalike coolors domains are not treated as coolors", () => {
+    const preview = parsePaletteImport("notcoolors.co/002fa7-ffffff");
+    expect(preview.format).not.toBe("coolors");
+  });
+
+  it("title-case English words ending a line are not bare hex colors", () => {
+    const preview = parsePaletteImport("The building Facade\nPaint the Decade");
+    expect(preview.colors).toHaveLength(0);
+  });
+
   it("JSON containing a CSS-like string is parsed as JSON, not css", () => {
     const preview = parsePaletteImport(
       JSON.stringify({ note: "--color-red: #FF0000", hex: "#00FF00" }),

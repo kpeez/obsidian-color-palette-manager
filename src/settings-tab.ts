@@ -122,6 +122,12 @@ export class PaletteSettingsTab extends PluginSettingTab {
   filterText = "";
   private lastPersistedJson: string | null = null;
   private pendingPersistedJsons = new Set<string>();
+  // In-progress "Add color" form values per palette, so a filter or store
+  // re-render does not destroy what the user typed but has not added yet.
+  private addColorDrafts = new Map<
+    string,
+    { name: string; hex: string; picker: string }
+  >();
 
   private isOwnEcho(storeJson: string): boolean {
     return (
@@ -278,10 +284,12 @@ export class PaletteSettingsTab extends PluginSettingTab {
         try {
           const result = p.persistSettings?.();
           if (result && typeof result.catch === "function") {
-            result.catch(() => {});
+            result.catch(() => {
+              new Notice("Could not save the inline chips setting.");
+            });
           }
         } catch {
-          // Ignore persist failures; the setting is still applied in memory.
+          new Notice("Could not save the inline chips setting.");
         }
         try {
           p.onInlineChipsChange?.(value);
@@ -574,7 +582,8 @@ export class PaletteSettingsTab extends PluginSettingTab {
   ): HTMLElement {
     const details = el("details", "mcp-palette-block");
     const isOpen =
-      opts.forceOpen ?? (this.openPaletteIds?.has(palette.id) ?? paletteIndex === 0);
+      opts.forceOpen ||
+      (this.openPaletteIds?.has(palette.id) ?? paletteIndex === 0);
     details.open = isOpen;
     if (isOpen) details.setAttribute("open", "");
     details.addEventListener("toggle", () => {
@@ -708,7 +717,7 @@ export class PaletteSettingsTab extends PluginSettingTab {
     });
 
     if (editable) {
-      colorsWrap.appendChild(this.renderAddColorRow(paletteIndex));
+      colorsWrap.appendChild(this.renderAddColorRow(paletteIndex, palette.id));
     }
     details.appendChild(colorsWrap);
 
@@ -725,15 +734,19 @@ export class PaletteSettingsTab extends PluginSettingTab {
     return details;
   }
 
-  private renderAddColorRow(paletteIndex: number): HTMLElement {
+  private renderAddColorRow(paletteIndex: number, paletteId: string): HTMLElement {
     const row = el("div", "mcp-add-color-row");
+    const saved = this.addColorDrafts.get(paletteId);
+    const remember = (name: string, hex: string, pickerValue: string) => {
+      this.addColorDrafts.set(paletteId, { name, hex, picker: pickerValue });
+    };
 
     const picker = el("input", "mcp-add-color-picker");
     picker.type = "color";
-    picker.value = "#000000";
+    picker.value = saved?.picker ?? "#000000";
     picker.setAttribute("aria-label", "New color");
 
-    const hexInput = textInput("#000000", {
+    const hexInput = textInput(saved?.hex ?? "#000000", {
       className: "mcp-add-color-hex",
       placeholder: "#RRGGBB",
       ariaLabel: "New color hex",
@@ -747,6 +760,7 @@ export class PaletteSettingsTab extends PluginSettingTab {
       } catch {
         hexInput.value = picker.value;
       }
+      remember(nameInput.value, hexInput.value, picker.value);
     });
     hexInput.addEventListener("input", () => {
       try {
@@ -754,12 +768,16 @@ export class PaletteSettingsTab extends PluginSettingTab {
       } catch {
         // Keep the typed text; Add reports the error.
       }
+      remember(nameInput.value, hexInput.value, picker.value);
     });
 
-    const nameInput = textInput("", {
+    const nameInput = textInput(saved?.name ?? "", {
       className: "mcp-add-color-name",
       placeholder: "Color name",
       ariaLabel: "New color name",
+    });
+    nameInput.addEventListener("input", () => {
+      remember(nameInput.value, hexInput.value, picker.value);
     });
 
     const addBtn = buttonEl("Add color", { className: "mcp-add-color-button" });
@@ -781,6 +799,7 @@ export class PaletteSettingsTab extends PluginSettingTab {
         name,
         hex,
       });
+      this.addColorDrafts.delete(paletteId);
       this.render();
       void this.persistDraft();
     });

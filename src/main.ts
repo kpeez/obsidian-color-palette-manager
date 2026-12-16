@@ -32,16 +32,35 @@ export default class ManageColorPalettesPlugin extends Plugin {
     await this.saveData(this.settings);
   }
 
-  onInlineChipsChange(_enabled: boolean): void {
+  onInlineChipsChange(enabled: boolean): void {
+    this.applyChipsVisibilityClass(enabled);
     this.refreshEditors();
+  }
+
+  private applyChipsVisibilityClass(enabled: boolean): void {
+    const docs = new Set<Document>([document, ...this.styleEls.keys()]);
+    for (const doc of docs) {
+      try {
+        doc.body?.classList.toggle("mcp-inline-chips-off", !enabled);
+      } catch {
+        // Document without a body (early unload); ignore.
+      }
+    }
   }
 
   private refreshEditors(): void {
     if (!this.inlineChipsManager) return;
     try {
       this.app.workspace.iterateAllLeaves((leaf) => {
-        const cm = (leaf.view as any)?.editor?.cm;
-        if (cm) this.inlineChipsManager!.refresh(cm);
+        // Per-leaf guard: one dead editor must not abort the others.
+        try {
+          const cm = (leaf.view as any)?.editor?.cm;
+          if (cm && typeof cm.dispatch === "function") {
+            this.inlineChipsManager!.refresh(cm);
+          }
+        } catch {
+          // Editor was destroyed mid-iteration; skip it.
+        }
       });
     } catch {
       // No active editors (e.g. during tests or shutdown).
@@ -81,6 +100,7 @@ export default class ManageColorPalettesPlugin extends Plugin {
     await this.store.load();
 
     this.ensureStyleEl(document);
+    this.applyChipsVisibilityClass(this.settings.inlineChips);
 
     this.unsubscribe = this.store.subscribe((state) => {
       this.applyCss(state.snapshot);

@@ -233,7 +233,11 @@ describe("createInlineChipsPostProcessor", () => {
 
     const varChip = el.querySelector<HTMLElement>("code .mcp-inline-chip");
     expect(varChip).not.toBeNull();
-    expect(varChip!.style.getPropertyValue("--mcp-chip")).toBe("#002FA7");
+    // Var-token chips resolve through the live CSS variable so palette
+    // edits recolor already-rendered chips.
+    expect(varChip!.style.getPropertyValue("--mcp-chip")).toBe(
+      "var(--palette-personal-klein-blue, #002FA7)",
+    );
     expect(varChip!.dataset.copy).toBe("var(--palette-personal-klein-blue)");
     expect(varChip!.title).toBe(
       "Klein blue · #002FA7 · var(--palette-personal-klein-blue)",
@@ -246,7 +250,9 @@ describe("createInlineChipsPostProcessor", () => {
     const hexChip = chips[1];
     expect(hexChip.dataset.copy).toBe("#002FA7");
     expect(hexChip.title).toBe("Klein blue · #002FA7");
-    expect(hexChip.style.getPropertyValue("--mcp-chip")).toBe("#002FA7");
+    expect(hexChip.style.getPropertyValue("--mcp-chip")).toBe(
+      "var(--palette-personal-klein-blue, #002FA7)",
+    );
 
     expect(el.querySelector("pre .mcp-inline-chip")).toBeNull();
     expect(el.querySelector("pre")!.textContent).toContain(
@@ -254,6 +260,15 @@ describe("createInlineChipsPostProcessor", () => {
     );
     expect(el.querySelector("a .mcp-inline-chip")).toBeNull();
     expect(el.querySelector(".palette-view .mcp-inline-chip")).toBeNull();
+  });
+
+  it("skips external anchors entirely", () => {
+    const el = document.createElement("div");
+    el.innerHTML =
+      `<p><a href="https://example.com/#002FA7">#002FA7</a></p>`;
+    document.body.appendChild(el);
+    createInlineChipsPostProcessor({ snapshot: SNAPSHOT }, () => true)(el);
+    expect(el.querySelectorAll(".mcp-inline-chip")).toHaveLength(0);
   });
 
   it("copies the chip value on click with a Notice", async () => {

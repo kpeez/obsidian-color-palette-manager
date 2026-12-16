@@ -218,7 +218,6 @@ export class ImportPaletteModal extends Modal {
     };
 
     textarea.addEventListener("input", updatePreview);
-    textarea.addEventListener("paste", updatePreview);
 
     // Re-evaluate the ready gate if the store state changes while open.
     const maybeSubscribe = (this.store as any)?.subscribe;
@@ -232,9 +231,11 @@ export class ImportPaletteModal extends Modal {
     }
 
     importBtn.addEventListener("click", () => {
+      if (importBtn.disabled) return;
       void (async () => {
         const preview = this.preview;
         if (!preview || preview.colors.length < 1) return;
+        importBtn.disabled = true;
         const target = targetSelect.value;
         try {
           const draft = cloneSnapshot(this.snapshot());
@@ -278,6 +279,7 @@ export class ImportPaletteModal extends Modal {
           new Notice(`Imported ${preview.colors.length} colors into ${paletteName}.`);
           this.close();
         } catch (e) {
+          importBtn.disabled = false;
           new Notice((e as Error)?.message ?? String(e));
         }
       })();
@@ -299,6 +301,7 @@ export class ImportPaletteModal extends Modal {
 
 export class ExportPaletteModal extends Modal {
   private readonly store: AnyStore;
+  private unsubscribe: (() => void) | null = null;
 
   constructor(app: any, store: AnyStore) {
     super(app);
@@ -376,6 +379,16 @@ export class ExportPaletteModal extends Modal {
     paletteSelect.addEventListener("change", updatePreview);
     formatSelect.addEventListener("change", updatePreview);
 
+    const maybeSubscribe = (this.store as any)?.subscribe;
+    if (typeof maybeSubscribe === "function") {
+      try {
+        this.unsubscribe =
+          maybeSubscribe.call(this.store, () => updatePreview()) ?? null;
+      } catch {
+        this.unsubscribe = null;
+      }
+    }
+
     const actions = el("div", "mcp-modal-actions");
     const copyBtn = buttonEl(doc, "Copy to clipboard", "mcp-export-copy");
     copyBtn.addEventListener("click", () => {
@@ -396,6 +409,12 @@ export class ExportPaletteModal extends Modal {
   }
 
   onClose(): void {
+    try {
+      this.unsubscribe?.();
+    } catch {
+      // Ignore a failing unsubscribe.
+    }
+    this.unsubscribe = null;
     clearElement(this.contentEl);
   }
 }

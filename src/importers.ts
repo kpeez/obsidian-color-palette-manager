@@ -76,7 +76,7 @@ function collectedToColors(
 
 function parseCoolors(raw: string, taken: Set<string>): ColorEntry[] | null {
   const match = raw.match(
-    /coolors\.co\/(?:palette\/)?([0-9a-fA-F]{6}(?:-[0-9a-fA-F]{6})+)/,
+    /(?:^|[\s"'(=]|https?:\/\/)(?:www\.)?coolors\.co\/(?:palette\/)?([0-9a-fA-F]{6}(?:-[0-9a-fA-F]{6})+)/i,
   );
   if (!match) return null;
   const codes = match[1].split("-");
@@ -108,9 +108,12 @@ function parseCss(
 ): { found: boolean; colors: ColorEntry[] } {
   const colors: ColorEntry[] = [];
   let found = false;
-  const regex = /--([a-zA-Z0-9_-]+)\s*:\s*(#[0-9a-fA-F]+)/g;
+  // Ignore commented-out declarations, and capture the whole token so a
+  // malformed value like #abcxyz is rejected instead of truncated to #abc.
+  const uncommented = raw.replace(/\/\*[\s\S]*?\*\//g, " ");
+  const regex = /--([a-zA-Z0-9_-]+)\s*:\s*(#[0-9a-zA-Z_-]+)/g;
   let match: RegExpExecArray | null;
-  while ((match = regex.exec(raw)) !== null) {
+  while ((match = regex.exec(uncommented)) !== null) {
     found = true;
     const varName = match[1];
     const token = match[2];
@@ -270,6 +273,10 @@ function collectJson(
     }
     for (const [key, value] of Object.entries(node)) {
       if (key.startsWith("$")) continue;
+      // Our own Excalidraw export mirrors the first five colors in
+      // topPicks; skip it when the full palette rows are present so a
+      // round-trip does not duplicate them.
+      if (key === "topPicks" && "palette" in node) continue;
       collectJson(value, [...path, key], out, warnings);
     }
   }
@@ -330,8 +337,12 @@ function parseList(
           .trim();
         const isWholeLine = stripped === token;
         const hasDigit = /[0-9]/.test(token);
-        const hasUpperHex = /[A-F]/.test(token);
-        if (isWholeLine || hasDigit || hasUpperHex) {
+        // Bare tokens without a digit are only accepted as a whole line in
+        // uniform case, so title-case words like "Facade"/"Decade" (valid
+        // hex letters, but English words) are not mistaken for colors.
+        const uniformCase =
+          /^[0-9a-f]{6}$/.test(token) || /^[0-9A-F]{6}$/.test(token);
+        if (hasDigit || (isWholeLine && uniformCase)) {
           hex = tryNormalizeHexToken(token);
           matchIndex = bareMatch.index;
           matchLength = token.length;
