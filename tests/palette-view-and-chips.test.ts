@@ -413,16 +413,19 @@ describe("PaletteViewChild upgrades", () => {
     const el = render("contrast: true\npalettes: [personal]");
     const pills = el.querySelectorAll(".mcp-view-contrast");
     expect(pills).toHaveLength(2);
-    for (const pill of pills) {
-      expect(pill.textContent).toMatch(
-        /^W \d+\.\d (AAA|AA|AA Large|Fail) · B \d+\.\d (AAA|AA|AA Large|Fail)$/,
-      );
+    for (const row of pills) {
+      const chips = row.querySelectorAll(".mcp-contrast-pill");
+      expect(chips).toHaveLength(2);
+      expect(chips[0].textContent).toMatch(/^W \d+\.\d (AAA|AA|AA Large|Fail)$/);
+      expect(chips[1].textContent).toMatch(/^B \d+\.\d (AAA|AA|AA Large|Fail)$/);
     }
     // Paper white is certain: 1.0 on white, 21.0 on black.
-    const texts = [...pills].map((p) => p.textContent ?? "");
-    expect(texts.join("\n")).toContain("W 1.0 Fail · B 21.0 AAA");
-    const kleinPill = pills[0];
-    expect(kleinPill.textContent).toMatch(/^W \d+\.\d AAA · B \d+\.\d Fail$/);
+    const paperChips = pills[1].querySelectorAll(".mcp-contrast-pill");
+    expect(paperChips[0].textContent).toBe("W 1.0 Fail");
+    expect(paperChips[1].textContent).toBe("B 21.0 AAA");
+    const kleinChips = pills[0].querySelectorAll(".mcp-contrast-pill");
+    expect(kleinChips[0].textContent).toMatch(/^W \d+\.\d AAA$/);
+    expect(kleinChips[1].textContent).toMatch(/^B \d+\.\d Fail$/);
   });
 
   it("no contrast pill by default", () => {

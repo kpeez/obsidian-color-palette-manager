@@ -337,7 +337,6 @@ export class PaletteViewChild extends MarkdownRenderChild {
           blackPill.className = "mcp-contrast-pill";
           blackPill.textContent = contrastPart("B", ratioOnBlack);
           contrastEl.appendChild(whitePill);
-          contrastEl.appendChild(doc.createTextNode(" · "));
           contrastEl.appendChild(blackPill);
           meta.appendChild(contrastEl);
         }

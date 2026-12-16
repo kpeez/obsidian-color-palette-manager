@@ -354,6 +354,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.manage-color-palettes .mcp-view-var:hover {
+  color: var(--text-accent);
 }
 
 .manage-color-palettes .mcp-modal-row {
@@ -482,11 +487,16 @@
   padding-top: 4px;
 }
 
-.manage-color-palettes .mcp-strip-segment {
+.manage-color-palettes button.mcp-strip-segment {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
   flex: 1 1 0;
-  min-width: 56px;
+  min-width: 64px;
+  height: auto;
+  white-space: normal;
+  border-radius: 0;
   padding: 0;
   margin: 0;
   border: none;
@@ -499,7 +509,7 @@
   transition: transform 0.15s ease;
 }
 
-.manage-color-palettes .mcp-strip-segment:hover {
+.manage-color-palettes button.mcp-strip-segment:hover {
   transform: translateY(-2px);
 }
 
@@ -570,16 +580,16 @@
 .manage-color-palettes .mcp-view-contrast {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
   align-items: center;
-  margin: 2px 0 0;
-  font-size: var(--font-ui-smaller);
+  margin: 3px 0 0;
+  font-size: 10.5px;
   color: var(--text-muted);
 }
 
 .manage-color-palettes .mcp-view-contrast .mcp-contrast-pill {
   display: inline-block;
-  padding: 2px 8px;
+  padding: 1px 6px;
   border-radius: 999px;
   border: 1px solid var(--background-modifier-border);
   background: var(--background-secondary);
@@ -595,12 +605,12 @@ body.mcp-inline-chips-off .mcp-inline-chip {
 /* Inline chips in notes (unscoped: chips appear outside palette views) */
 .mcp-inline-chip {
   display: inline-block;
-  width: 0.9em;
-  height: 0.9em;
+  width: 0.85em;
+  height: 0.85em;
   border-radius: 3px;
   background: var(--mcp-chip, transparent);
   vertical-align: -0.1em;
-  margin: 0 2px;
+  margin: 0 4px 0 1px;
   cursor: pointer;
   border: 1px solid var(--background-modifier-border);
 }

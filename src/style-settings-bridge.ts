@@ -205,7 +205,10 @@ function normalizeActiveHex(value: string | null | undefined): string | null {
  * Prefers the `.pcr-result` input value; falls back to the
  * `.pcr-current-color` `--pcr-color` custom property.
  */
-export function readActiveHex(appEl: Element): string | null {
+export function readActiveHex(
+  appEl: Element,
+  buttonEl?: Element | null,
+): string | null {
   if (!appEl || typeof appEl.querySelector !== "function") return null;
   try {
     const result = appEl.querySelector(".pcr-result") as unknown as
@@ -216,20 +219,21 @@ export function readActiveHex(appEl: Element): string | null {
   } catch {
     // fall through to current-color
   }
-  try {
-    const current = appEl.querySelector(".pcr-current-color") as
-      | HTMLElement
-      | null;
-    if (!current) return null;
+  const colorEls = [
+    appEl.querySelector(".pcr-current-color") as HTMLElement | null,
+    (buttonEl as HTMLElement | null) ?? null,
+  ];
+  for (const el of colorEls) {
+    if (!el) continue;
     const candidates: string[] = [];
     try {
-      const inline = current.style?.getPropertyValue("--pcr-color") ?? "";
+      const inline = el.style?.getPropertyValue("--pcr-color") ?? "";
       if (inline.trim()) candidates.push(inline);
     } catch {
       // ignore
     }
     try {
-      const styleAttr = current.getAttribute?.("style") ?? "";
+      const styleAttr = el.getAttribute?.("style") ?? "";
       const declared = styleAttr ? pcrColorValue(styleAttr) : null;
       if (declared) candidates.push(declared);
       else if (styleAttr) candidates.push(styleAttr);
@@ -242,8 +246,6 @@ export function readActiveHex(appEl: Element): string | null {
       const hex = normalizeActiveHex(candidate);
       if (hex) return hex;
     }
-  } catch {
-    return null;
   }
   return null;
 }
@@ -504,12 +506,12 @@ export class StyleSettingsBridge {
     this.scheduleFn = opts?.schedule
       ? (cb) => opts.schedule!(cb)
       : (cb, doc) => {
-          const raf = doc?.defaultView?.requestAnimationFrame;
-          if (typeof raf === "function") {
-            raf.call(doc!.defaultView, cb);
+          const st = doc?.defaultView?.setTimeout;
+          if (typeof st === "function") {
+            st.call(doc!.defaultView, cb, 0);
             return;
           }
-          defaultSchedule(cb);
+          setTimeout(cb, 0);
         };
   }
 
@@ -525,7 +527,7 @@ export class StyleSettingsBridge {
       const app = resolvePickrApp(doc, button);
       if (!app) return;
       const nodes = this.ensureTray(doc);
-      nodes.activeHex = readActiveHex(app);
+      nodes.activeHex = readActiveHex(app, button);
       const interaction = app.querySelector(".pcr-interaction");
       if (interaction) {
         app.insertBefore(nodes.trayEl, interaction);
