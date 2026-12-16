@@ -1,0 +1,336 @@
+.manage-color-palettes {
+  color: var(--text-normal);
+}
+
+.manage-color-palettes .mcp-banner {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  color: var(--text-normal);
+  padding: 12px 16px;
+  margin: 12px 0;
+}
+
+.manage-color-palettes .mcp-banner-info {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  color: var(--text-normal);
+}
+
+.manage-color-palettes .mcp-banner-error {
+  background: var(--background-primary);
+  border: 1px solid var(--text-error, var(--color-red));
+  color: var(--text-error, var(--color-red));
+}
+
+.manage-color-palettes .mcp-banner-heading {
+  margin: 0 0 8px;
+  color: var(--text-error, var(--color-red));
+}
+
+.manage-color-palettes .mcp-banner-text {
+  margin: 0 0 8px;
+}
+
+.manage-color-palettes .mcp-banner-note {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+}
+
+.manage-color-palettes .mcp-banner-issues {
+  margin: 0 0 8px;
+  padding-left: 20px;
+}
+
+.manage-color-palettes .mcp-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.manage-color-palettes button {
+  padding: 4px 10px;
+}
+
+.manage-color-palettes .mcp-palette-block {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  padding: 10px 14px;
+  margin: 12px 0;
+}
+
+.manage-color-palettes .mcp-palette-summary {
+  cursor: pointer;
+  font-weight: 600;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.manage-color-palettes .mcp-palette-id {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.manage-color-palettes .mcp-palette-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 10px 0;
+}
+
+.manage-color-palettes .mcp-palette-name-input {
+  min-width: 160px;
+  flex: 1 1 160px;
+}
+
+.manage-color-palettes .mcp-palette-url-input {
+  min-width: 200px;
+  flex: 2 1 200px;
+}
+
+.manage-color-palettes .mcp-color-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.manage-color-palettes .mcp-color-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 0;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.manage-color-palettes .mcp-color-input {
+  width: 36px;
+  height: 28px;
+  min-width: 36px;
+  padding: 0;
+  margin: 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  background: var(--background-primary);
+  cursor: pointer;
+}
+
+.manage-color-palettes .mcp-hex-input {
+  min-width: 96px;
+  width: 96px;
+  font-family: var(--font-monospace);
+}
+
+.manage-color-palettes .mcp-color-name-input {
+  min-width: 160px;
+  flex: 1 1 160px;
+}
+
+.manage-color-palettes .mcp-cssvar {
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  padding: 2px 8px;
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}
+
+.manage-color-palettes .mcp-hint {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  margin: 8px 0 0;
+}
+
+.manage-color-palettes input:disabled,
+.manage-color-palettes button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.manage-color-palettes :focus-visible,
+.mcp-pickr-tray :focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+.mcp-pickr-tray {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  color: var(--text-normal);
+  padding: 10px 12px;
+  margin: 8px 0;
+  border-radius: 8px;
+  max-width: 320px;
+}
+
+.mcp-pickr-tray .mcp-palette-select {
+  width: 100%;
+  min-width: 160px;
+  margin: 0 0 8px;
+}
+
+.mcp-pickr-tray .mcp-search {
+  width: 100%;
+  min-width: 160px;
+  margin: 0 0 8px;
+}
+
+.mcp-pickr-tray .mcp-hover-label {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  margin: 0 0 6px;
+}
+
+.mcp-pickr-tray .mcp-swatch-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 84px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.mcp-pickr-tray button.mcp-swatch {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  margin: 0;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--mcp-swatch,#888);
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.mcp-pickr-tray button.mcp-swatch:hover {
+  border-color: var(--text-muted);
+}
+
+.manage-color-palettes .mcp-error {
+  background: var(--background-primary);
+  border: 1px solid var(--text-error, var(--color-red));
+  border-radius: 8px;
+  color: var(--text-error, var(--color-red));
+  padding: 12px 16px;
+  margin: 12px 0;
+}
+
+.manage-color-palettes .mcp-palette {
+  margin: 16px 0;
+}
+
+.manage-color-palettes .mcp-palette-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+  margin: 0 0 8px;
+}
+
+.manage-color-palettes .mcp-palette-name {
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.manage-color-palettes .mcp-palette-link {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  text-decoration: none;
+}
+
+.manage-color-palettes .mcp-palette-link:hover {
+  color: var(--text-normal);
+  text-decoration: underline;
+}
+
+.manage-color-palettes .mcp-view-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill,minmax(120px,1fr));
+  gap: 8px;
+}
+
+.manage-color-palettes button.mcp-view-swatch {
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: var(--background-primary);
+  cursor: pointer;
+}
+
+.manage-color-palettes .mcp-view-swatch {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--background-primary);
+  min-width: 0;
+}
+
+.manage-color-palettes .mcp-view-fill {
+  height: 48px;
+  width: 100%;
+  background: var(--mcp-swatch,#888);
+}
+
+.manage-color-palettes .mcp-view-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  min-width: 0;
+}
+
+.manage-color-palettes .mcp-view-name {
+  color: var(--text-normal);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.manage-color-palettes .mcp-view-hex {
+  color: var(--text-normal);
+  font-family: var(--font-monospace);
+}
+
+.manage-color-palettes .mcp-view-var {
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.manage-color-palettes .mcp-modal-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--background-modifier-border);
+  color: var(--text-normal);
+}
+
+.manage-color-palettes .mcp-modal-swatch {
+  display: inline-block;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  padding: 0;
+  margin: 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  background: var(--mcp-swatch,#888);
+  cursor: pointer;
+}
