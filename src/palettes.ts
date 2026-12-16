@@ -328,41 +328,59 @@ export function updateYamlDocument(
 
 export function parsePaletteViewQuery(source: string): {
   paletteIds: string[] | null;
+  layout: "cards" | "strip";
+  contrast: boolean;
   error?: string;
 } {
   const trimmed = (source ?? "").trim();
-  if (!trimmed) return { paletteIds: null };
+  if (!trimmed) return { paletteIds: null, layout: "cards", contrast: false };
   let doc: Document;
   try {
     doc = parseDocument(trimmed);
   } catch (e) {
-    return { paletteIds: null, error: `YAML parse error: ${(e as Error).message}` };
+    return { paletteIds: null, layout: "cards", contrast: false, error: `YAML parse error: ${(e as Error).message}` };
   }
   if (doc.errors.length > 0) {
     return {
       paletteIds: null,
+      layout: "cards",
+      contrast: false,
       error: `YAML parse error: ${doc.errors[0].message}`,
     };
   }
   const data = doc.toJS() as unknown;
-  if (data === null || data === undefined) return { paletteIds: null };
+  if (data === null || data === undefined) return { paletteIds: null, layout: "cards", contrast: false };
   if (!isPlainObject(data)) {
-    return { paletteIds: null, error: "palette-view block must be empty or a mapping with a palettes list" };
+    return { paletteIds: null, layout: "cards", contrast: false, error: "palette-view block must be empty or a mapping with a palettes list" };
+  }
+  let layout: "cards" | "strip" = "cards";
+  if (data.layout !== undefined && data.layout !== null) {
+    if (data.layout !== "cards" && data.layout !== "strip") {
+      return { paletteIds: null, layout: "cards", contrast: false, error: 'layout must be "cards" or "strip"' };
+    }
+    layout = data.layout;
+  }
+  let contrast = false;
+  if (data.contrast !== undefined && data.contrast !== null) {
+    if (typeof data.contrast !== "boolean") {
+      return { paletteIds: null, layout, contrast: false, error: "contrast must be a boolean" };
+    }
+    contrast = data.contrast;
   }
   const raw = data.palettes;
-  if (raw === undefined || raw === null) return { paletteIds: null };
-  if (typeof raw === "string") return { paletteIds: [raw] };
+  if (raw === undefined || raw === null) return { paletteIds: null, layout, contrast };
+  if (typeof raw === "string") return { paletteIds: [raw], layout, contrast };
   if (!Array.isArray(raw)) {
-    return { paletteIds: null, error: "palettes must be a list of palette ids" };
+    return { paletteIds: null, layout, contrast, error: "palettes must be a list of palette ids" };
   }
   const ids: string[] = [];
   for (const entry of raw) {
     if (typeof entry !== "string") {
-      return { paletteIds: null, error: "palettes must be a list of palette ids" };
+      return { paletteIds: null, layout, contrast, error: "palettes must be a list of palette ids" };
     }
     ids.push(entry);
   }
-  return { paletteIds: ids };
+  return { paletteIds: ids, layout, contrast };
 }
 
 export function cloneSnapshot(snapshot: PaletteSnapshot): PaletteSnapshot {

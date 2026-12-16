@@ -145,15 +145,28 @@ describe("updateYamlDocument", () => {
 
 describe("parsePaletteViewQuery", () => {
   it("empty means all", () => {
-    expect(parsePaletteViewQuery("")).toEqual({ paletteIds: null });
-    expect(parsePaletteViewQuery("  \n")).toEqual({ paletteIds: null });
+    expect(parsePaletteViewQuery("")).toEqual({ paletteIds: null, layout: "cards", contrast: false });
+    expect(parsePaletteViewQuery("  \n")).toEqual({ paletteIds: null, layout: "cards", contrast: false });
   });
   it("parses list", () => {
     expect(parsePaletteViewQuery("palettes: [personal, eds]")).toEqual({
       paletteIds: ["personal", "eds"],
+      layout: "cards",
+      contrast: false,
     });
   });
   it("errors on bad yaml shape", () => {
     expect(parsePaletteViewQuery("palettes: 42").error).toBeTruthy();
+  });
+  it("parses layout and contrast", () => {
+    expect(parsePaletteViewQuery("palettes: [a]\nlayout: strip\ncontrast: true")).toEqual({
+      paletteIds: ["a"],
+      layout: "strip",
+      contrast: true,
+    });
+    expect(parsePaletteViewQuery("layout: bogus").error).toBeTruthy();
+    expect(parsePaletteViewQuery("contrast: yesno").error).toBeTruthy();
+    // YAML booleans: true/false only; string "true" is an error.
+    expect(parsePaletteViewQuery('contrast: "true"').error).toBeTruthy();
   });
 });

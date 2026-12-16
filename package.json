@@ -1,6 +1,6 @@
 {
   "name": "obsidian-manage-color-palettes",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Manage named color palettes in YAML, emit live CSS variables, visualize palettes in notes, and pick named swatches inside Style Settings.",
   "main": "main.js",
@@ -14,6 +14,8 @@
     "yaml": "^2.8.0"
   },
   "devDependencies": {
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
     "@types/node": "^22.0.0",
     "esbuild": "^0.25.0",
     "jsdom": "^26.0.0",
