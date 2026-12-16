@@ -1,0 +1,301 @@
+version: 1
+palettes:
+  - id: personal
+    name: Personal picks
+    colors:
+      - id: plotly-purple
+        name: Plotly purple
+        hex: "#656EF2"
+      - id: shap-blue
+        name: SHAP blue
+        hex: "#3C89F3"
+      - id: amethyst
+        name: Amethyst
+        hex: "#8E81C3"
+      - id: dodger-blue
+        name: Dodger blue
+        hex: "#1E90FF"
+      - id: meta-blue
+        name: Meta blue
+        hex: "#0081FB"
+      - id: klein-blue
+        name: Klein blue
+        hex: "#002FA7"
+      - id: linen
+        name: Linen
+        hex: "#FFF4E9"
+      - id: teal-cyan
+        name: Teal / cyan
+        hex: "#4EC8DE"
+      - id: slate
+        name: Slate
+        hex: "#576E79"
+      - id: aqua-blue-2027
+        name: Pantone 2027 Aqua Blue
+        hex: "#7BC4C4"
+      - id: cloud-dancer-2026
+        name: Pantone 2026 Cloud Dancer
+        hex: "#F0EEE9"
+
+  - id: flexoki
+    name: Flexoki
+    url: https://stephango.com/flexoki
+    colors:
+      - id: paper
+        name: Paper
+        hex: "#FFFCF0"
+      - id: base-50
+        name: Base 50
+        hex: "#F2F0E5"
+      - id: base-100
+        name: Base 100
+        hex: "#E6E4D9"
+      - id: base-150
+        name: Base 150
+        hex: "#DAD8CE"
+      - id: base-200
+        name: Base 200
+        hex: "#CECDC3"
+      - id: base-300
+        name: Base 300
+        hex: "#B7B5AC"
+      - id: base-400
+        name: Base 400
+        hex: "#9F9D96"
+      - id: base-500
+        name: Base 500
+        hex: "#878580"
+      - id: base-600
+        name: Base 600
+        hex: "#6F6E69"
+      - id: base-700
+        name: Base 700
+        hex: "#575653"
+      - id: base-800
+        name: Base 800
+        hex: "#403E3C"
+      - id: base-850
+        name: Base 850
+        hex: "#343331"
+      - id: base-900
+        name: Base 900
+        hex: "#282726"
+      - id: base-950
+        name: Base 950
+        hex: "#1C1B1A"
+      - id: black
+        name: Black
+        hex: "#100F0F"
+      - id: red-600
+        name: Red 600
+        hex: "#AF3029"
+      - id: red-400
+        name: Red 400
+        hex: "#D14D41"
+      - id: orange-600
+        name: Orange 600
+        hex: "#BC5215"
+      - id: orange-400
+        name: Orange 400
+        hex: "#DA702C"
+      - id: yellow-600
+        name: Yellow 600
+        hex: "#AD8301"
+      - id: yellow-400
+        name: Yellow 400
+        hex: "#D0A215"
+      - id: green-600
+        name: Green 600
+        hex: "#66800B"
+      - id: green-400
+        name: Green 400
+        hex: "#879A39"
+      - id: cyan-600
+        name: Cyan 600
+        hex: "#24837B"
+      - id: cyan-400
+        name: Cyan 400
+        hex: "#3AA99F"
+      - id: blue-600
+        name: Blue 600
+        hex: "#205EA6"
+      - id: blue-400
+        name: Blue 400
+        hex: "#4385BE"
+      - id: purple-600
+        name: Purple 600
+        hex: "#5E409D"
+      - id: purple-400
+        name: Purple 400
+        hex: "#8B7EC8"
+      - id: magenta-600
+        name: Magenta 600
+        hex: "#A02F6F"
+      - id: magenta-400
+        name: Magenta 400
+        hex: "#CE5D97"
+
+  - id: eds
+    name: The Economist Design System
+    url: https://design-system.economist.com/foundations/colour/palettes
+    colors:
+      - id: economist-red
+        name: Economist Red
+        hex: "#E3120B"
+      - id: economist-red-60
+        name: Economist Red 60
+        hex: "#F6423C"
+      - id: chicago-20
+        name: Chicago 20
+        hex: "#141F52"
+      - id: chicago-30
+        name: Chicago 30
+        hex: "#1F2E7A"
+      - id: chicago-45
+        name: Chicago 45
+        hex: "#2E45B8"
+      - id: chicago-55
+        name: Chicago 55
+        hex: "#475ED1"
+      - id: chicago-90
+        name: Chicago 90
+        hex: "#D6DBF5"
+      - id: chicago-95
+        name: Chicago 95
+        hex: "#EBEDFA"
+      - id: hong-kong-45
+        name: Hong Kong 45
+        hex: "#1DC9A4"
+      - id: hong-kong-55
+        name: Hong Kong 55
+        hex: "#36E2BD"
+      - id: hong-kong-90
+        name: Hong Kong 90
+        hex: "#D2F9F0"
+      - id: hong-kong-95
+        name: Hong Kong 95
+        hex: "#E9FCF8"
+      - id: tokyo-45
+        name: Tokyo 45
+        hex: "#C91D42"
+      - id: tokyo-55
+        name: Tokyo 55
+        hex: "#E2365B"
+      - id: tokyo-90
+        name: Tokyo 90
+        hex: "#F9D2DB"
+      - id: tokyo-95
+        name: Tokyo 95
+        hex: "#FCE9ED"
+      - id: singapore-55
+        name: Singapore 55
+        hex: "#F97A1F"
+      - id: singapore-65
+        name: Singapore 65
+        hex: "#FB9851"
+      - id: singapore-75
+        name: Singapore 75
+        hex: "#FCB583"
+      - id: singapore-90
+        name: Singapore 90
+        hex: "#FEE1CD"
+      - id: new-york-55
+        name: New York 55
+        hex: "#F9C31F"
+      - id: new-york-65
+        name: New York 65
+        hex: "#FBD051"
+      - id: new-york-75
+        name: New York 75
+        hex: "#FCDE83"
+      - id: new-york-90
+        name: New York 90
+        hex: "#FEF2CD"
+      - id: london-5
+        name: London 5
+        hex: "#0D0D0D"
+      - id: london-10
+        name: London 10
+        hex: "#1A1A1A"
+      - id: london-20
+        name: London 20
+        hex: "#333333"
+      - id: london-35
+        name: London 35
+        hex: "#595959"
+      - id: london-70
+        name: London 70
+        hex: "#B3B3B3"
+      - id: london-85
+        name: London 85
+        hex: "#D9D9D9"
+      - id: london-95
+        name: London 95
+        hex: "#F2F2F2"
+      - id: london-100
+        name: London 100
+        hex: "#FFFFFF"
+      - id: los-angeles-85
+        name: Los Angeles 85
+        hex: "#E1DFD0"
+      - id: los-angeles-90
+        name: Los Angeles 90
+        hex: "#EBE9E0"
+      - id: los-angeles-95
+        name: Los Angeles 95
+        hex: "#F5F4EF"
+      - id: paris-85
+        name: Paris 85
+        hex: "#D0E1E1"
+      - id: paris-90
+        name: Paris 90
+        hex: "#E0EBEB"
+      - id: paris-95
+        name: Paris 95
+        hex: "#EFF5F5"
+
+  - id: econ-2017
+    name: The Economist 2017 Charts
+    colors:
+      - id: econ-red
+        name: Econ Red
+        hex: "#E3120B"
+      - id: red
+        name: Red
+        hex: "#DB444B"
+      - id: blue
+        name: Blue
+        hex: "#006BA2"
+      - id: cyan
+        name: Cyan
+        hex: "#3EBCD2"
+      - id: green
+        name: Green
+        hex: "#379A8B"
+      - id: yellow
+        name: Yellow
+        hex: "#EBB434"
+      - id: olive
+        name: Olive
+        hex: "#B4BA39"
+      - id: purple
+        name: Purple
+        hex: "#9A607F"
+      - id: gold
+        name: Gold
+        hex: "#D1B07C"
+      - id: grey
+        name: Grey
+        hex: "#758D99"
+      - id: black
+        name: Black
+        hex: "#0C0C0C"
+      - id: boxes-nav
+        name: Boxes / Nav
+        hex: "#E9EDF0"
+      - id: grid
+        name: Grid
+        hex: "#B7C6CF"
+      - id: text
+        name: Text
+        hex: "#3F5661"
