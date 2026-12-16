@@ -1,5 +1,5 @@
-import { Notice } from "obsidian";
-import type { PaletteSnapshot } from "./palettes";
+import { Menu, Notice } from "obsidian";
+import { cssVarFor, type PaletteSnapshot } from "./palettes";
 
 export interface SnapshotSource {
   snapshot: PaletteSnapshot;
@@ -172,6 +172,119 @@ export function rgbMatches(
   return actual.every(
     (channel, i) => Math.abs(channel - expected[i]) <= tolerance,
   );
+}
+
+function rgbToHex(channels: [number, number, number]): string {
+  const part = (n: number) =>
+    Math.max(0, Math.min(255, Math.round(n)))
+      .toString(16)
+      .padStart(2, "0")
+      .toUpperCase();
+  return `#${part(channels[0])}${part(channels[1])}${part(channels[2])}`;
+}
+
+/** Normalize a #RGB / #RRGGBB / #RRGGBBAA value to uppercase #RRGGBB, or null. */
+function normalizeActiveHex(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  const match3 = trimmed.match(/^#([0-9a-fA-F]{3})$/);
+  if (match3) {
+    const expanded = match3[1]
+      .split("")
+      .map((c) => c + c)
+      .join("");
+    return `#${expanded.toUpperCase()}`;
+  }
+  const match6 = trimmed.match(/^#([0-9a-fA-F]{6})(?:[0-9a-fA-F]{2})?$/);
+  if (match6) return `#${match6[1].toUpperCase()}`;
+  return null;
+}
+
+/**
+ * Read the Pickr app's currently active color as uppercase #RRGGBB.
+ * Prefers the `.pcr-result` input value; falls back to the
+ * `.pcr-current-color` `--pcr-color` custom property.
+ */
+export function readActiveHex(appEl: Element): string | null {
+  if (!appEl || typeof appEl.querySelector !== "function") return null;
+  try {
+    const result = appEl.querySelector(".pcr-result") as unknown as
+      | HTMLInputElement
+      | null;
+    const fromResult = normalizeActiveHex(result?.value);
+    if (fromResult) return fromResult;
+  } catch {
+    // fall through to current-color
+  }
+  try {
+    const current = appEl.querySelector(".pcr-current-color") as
+      | HTMLElement
+      | null;
+    if (!current) return null;
+    const candidates: string[] = [];
+    try {
+      const inline = current.style?.getPropertyValue("--pcr-color") ?? "";
+      if (inline.trim()) candidates.push(inline);
+    } catch {
+      // ignore
+    }
+    try {
+      const styleAttr = current.getAttribute?.("style") ?? "";
+      const declared = styleAttr ? pcrColorValue(styleAttr) : null;
+      if (declared) candidates.push(declared);
+      else if (styleAttr) candidates.push(styleAttr);
+    } catch {
+      // ignore
+    }
+    for (const candidate of candidates) {
+      const channels = parseRgbChannels(candidate);
+      if (channels) return rgbToHex(channels);
+      const hex = normalizeActiveHex(candidate);
+      if (hex) return hex;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export async function copyTrayText(
+  text: string,
+  doc?: Document,
+): Promise<boolean> {
+  try {
+    if (
+      typeof navigator !== "undefined" &&
+      navigator.clipboard?.writeText
+    ) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fall through to the textarea fallback.
+  }
+  try {
+    const ownerDoc = doc ?? globalThis.document;
+    if (!ownerDoc) return false;
+    const textarea = ownerDoc.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    ownerDoc.body.appendChild(textarea);
+    try {
+      textarea.select();
+      return typeof ownerDoc.execCommand === "function"
+        ? ownerDoc.execCommand("copy")
+        : false;
+    } catch {
+      return false;
+    } finally {
+      textarea.remove();
+    }
+  } catch {
+    return false;
+  }
 }
 
 function computedStyleOf(el: Element): CSSStyleDeclaration | null {
@@ -356,11 +469,14 @@ interface TrayNodes {
   searchEl: HTMLInputElement;
   hoverLabelEl: HTMLDivElement;
   gridEl: HTMLDivElement;
+  activeHex: string | null;
   onSelectChange: () => void;
   onSearchInput: () => void;
+  onSearchKeydown: (event: Event) => void;
   onGridHover: (event: Event) => void;
   onGridLeave: (event: Event) => void;
   onGridClick: (event: Event) => void;
+  onGridContextMenu: (event: Event) => void;
 }
 
 export class StyleSettingsBridge {
@@ -407,6 +523,7 @@ export class StyleSettingsBridge {
       const app = resolvePickrApp(doc, button);
       if (!app) return;
       const nodes = this.ensureTray(doc);
+      nodes.activeHex = readActiveHex(app);
       const interaction = app.querySelector(".pcr-interaction");
       if (interaction) {
         app.insertBefore(nodes.trayEl, interaction);
@@ -498,6 +615,7 @@ export class StyleSettingsBridge {
     }
     try {
       nodes.searchEl.removeEventListener("input", nodes.onSearchInput);
+      nodes.searchEl.removeEventListener("keydown", nodes.onSearchKeydown);
     } catch {
       // ignore
     }
@@ -509,6 +627,7 @@ export class StyleSettingsBridge {
       nodes.gridEl.removeEventListener("mouseleave", nodes.onGridLeave, true);
       nodes.gridEl.removeEventListener("focusout", nodes.onGridLeave);
       nodes.gridEl.removeEventListener("click", nodes.onGridClick);
+      nodes.gridEl.removeEventListener("contextmenu", nodes.onGridContextMenu);
     } catch {
       // ignore
     }
@@ -562,6 +681,7 @@ export class StyleSettingsBridge {
       searchEl: search,
       hoverLabelEl: hoverLabel,
       gridEl: grid,
+      activeHex: null,
       onSelectChange: () => {
         this.selectedPaletteId = select.value;
         this.renderGridFor(doc, nodes);
@@ -569,6 +689,33 @@ export class StyleSettingsBridge {
       onSearchInput: () => {
         this.searchText = search.value;
         this.renderGridFor(doc, nodes);
+      },
+      onSearchKeydown: (event: Event) => {
+        const key = (event as KeyboardEvent).key;
+        if (key === "Enter") {
+          const first = nodes.gridEl.querySelector(
+            "button.mcp-swatch",
+          ) as HTMLElement | null;
+          const hex = first?.dataset.hex;
+          if (!first || !hex) return;
+          event.preventDefault();
+          event.stopPropagation();
+          const appEl =
+            (first.closest(".pcr-app") as Element | null) ??
+            doc.querySelector(".pcr-app.visible");
+          if (!appEl) {
+            defaultNotice(APPLY_FAILURE);
+            return;
+          }
+          applySwatch(appEl, hex);
+        } else if (key === "Escape") {
+          if (!search.value) return;
+          event.preventDefault();
+          event.stopPropagation();
+          search.value = "";
+          this.searchText = "";
+          this.renderGridFor(doc, nodes);
+        }
       },
       onGridHover: (event: Event) => {
         const target = event.target as Element | null;
@@ -580,7 +727,7 @@ export class StyleSettingsBridge {
       onGridLeave: (event: Event) => {
         const target = event.target as Element | null;
         if (target?.closest?.("button.mcp-swatch")) {
-          hoverLabel.textContent = HOVER_HINT;
+          hoverLabel.textContent = this.defaultHoverLabel(nodes.activeHex);
         }
       },
       onGridClick: (event: Event) => {
@@ -597,11 +744,47 @@ export class StyleSettingsBridge {
         }
         applySwatch(appEl, hex);
       },
+      onGridContextMenu: (event: Event) => {
+        const target = event.target as Element | null;
+        const swatch = target?.closest?.("button.mcp-swatch") as HTMLElement | null;
+        if (!swatch) return;
+        const hex = swatch.dataset.hex;
+        if (!hex) return;
+        event.preventDefault();
+        const cssVar = cssVarFor(
+          swatch.dataset.paletteId ?? "",
+          swatch.dataset.colorId ?? "",
+        );
+        const cssText = `var(${cssVar})`;
+        const menu = new Menu();
+        menu.addItem((item) => {
+          item
+            .setTitle(`Copy hex (${hex})`)
+            .setIcon("copy")
+            .onClick(async () => {
+              const ok = await copyTrayText(hex, doc);
+              new Notice(ok ? `Copied ${hex}` : `Could not copy ${hex}`);
+            });
+        });
+        menu.addItem((item) => {
+          item
+            .setTitle(`Copy CSS variable (${cssText})`)
+            .setIcon("copy")
+            .onClick(async () => {
+              const ok = await copyTrayText(cssText, doc);
+              new Notice(
+                ok ? `Copied ${cssText}` : `Could not copy ${cssText}`,
+              );
+            });
+        });
+        menu.showAtMouseEvent(event as MouseEvent);
+      },
     };
 
     tray.addEventListener("wheel", this.onTrayWheel, { passive: true });
     select.addEventListener("change", nodes.onSelectChange);
     search.addEventListener("input", nodes.onSearchInput);
+    search.addEventListener("keydown", nodes.onSearchKeydown);
     grid.addEventListener("mouseover", nodes.onGridHover);
     grid.addEventListener("mouseenter", nodes.onGridHover, true);
     grid.addEventListener("focusin", nodes.onGridHover);
@@ -609,6 +792,7 @@ export class StyleSettingsBridge {
     grid.addEventListener("mouseleave", nodes.onGridLeave, true);
     grid.addEventListener("focusout", nodes.onGridLeave);
     grid.addEventListener("click", nodes.onGridClick);
+    grid.addEventListener("contextmenu", nodes.onGridContextMenu);
 
     this.trays.set(doc, nodes);
     return nodes;
@@ -653,11 +837,24 @@ export class StyleSettingsBridge {
     this.selectedPaletteId = wanted;
   }
 
+  private defaultHoverLabel(activeHex: string | null): string {
+    if (!activeHex) return HOVER_HINT;
+    const wanted = activeHex.toUpperCase();
+    for (const palette of this.store.snapshot?.palettes ?? []) {
+      for (const color of palette.colors ?? []) {
+        if (color.hex.toUpperCase() === wanted) {
+          return `Active: ${color.name} · ${color.hex}`;
+        }
+      }
+    }
+    return HOVER_HINT;
+  }
+
   private renderGridFor(doc: Document, nodes: TrayNodes): void {
     const { gridEl: grid, hoverLabelEl: hoverLabel, selectEl, searchEl } = nodes;
     this.selectedPaletteId = selectEl.value;
     this.searchText = searchEl.value;
-    hoverLabel.textContent = HOVER_HINT;
+    hoverLabel.textContent = this.defaultHoverLabel(nodes.activeHex);
 
     while (grid.firstChild) grid.removeChild(grid.firstChild);
 
@@ -695,6 +892,13 @@ export class StyleSettingsBridge {
         swatch.dataset.colorId = color.id;
         swatch.dataset.hex = color.hex;
         swatch.dataset.label = label;
+        if (
+          nodes.activeHex &&
+          color.hex.toUpperCase() === nodes.activeHex.toUpperCase()
+        ) {
+          swatch.classList.add("is-active");
+          swatch.dataset.active = "true";
+        }
 
         grid.appendChild(swatch);
       }

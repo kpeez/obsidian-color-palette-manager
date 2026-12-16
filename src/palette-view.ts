@@ -5,6 +5,8 @@ import {
   type Palette,
   type PaletteSnapshot,
 } from "./palettes";
+import { contrastRatio, wcagGrade } from "./contrast";
+import { exportAsCss } from "./exporters";
 
 export interface PaletteStoreLike {
   snapshot: PaletteSnapshot;
@@ -62,6 +64,50 @@ async function copyWithNotice(text: string, message: string): Promise<void> {
   new Notice(ok ? message : `Could not copy ${text}`);
 }
 
+function showCopiedBadge(container: HTMLElement, text: string): void {
+  const doc = container.ownerDocument ?? document;
+  container.querySelector(".mcp-copied-badge")?.remove();
+  const badge = doc.createElement("span");
+  badge.className = "mcp-copied-badge";
+  badge.textContent = text;
+  container.appendChild(badge);
+  setTimeout(() => {
+    badge.remove();
+  }, 1200);
+}
+
+function attachColorContextMenu(
+  el: HTMLElement,
+  hex: string,
+  cssVar: string,
+  name: string,
+): void {
+  el.addEventListener("contextmenu", (event: MouseEvent) => {
+    event.preventDefault();
+    const menu = new Menu();
+    menu.addItem((item) => {
+      item
+        .setTitle(`Copy hex (${hex})`)
+        .setIcon("copy")
+        .onClick(() => {
+          void copyWithNotice(hex, `Copied ${hex} (${name})`);
+        });
+    });
+    menu.addItem((item) => {
+      item
+        .setTitle(`Copy CSS variable (var(${cssVar}))`)
+        .setIcon("copy")
+        .onClick(() => {
+          void copyWithNotice(
+            `var(${cssVar})`,
+            `Copied var(${cssVar}) (${name})`,
+          );
+        });
+    });
+    menu.showAtMouseEvent(event);
+  });
+}
+
 export class PaletteViewChild extends MarkdownRenderChild {
   private readonly source: string;
   private readonly store: PaletteStoreLike;
@@ -97,7 +143,8 @@ export class PaletteViewChild extends MarkdownRenderChild {
     host.appendChild(wrapper);
 
     const snapshot = this.store.snapshot;
-    const { paletteIds, error } = parsePaletteViewQuery(this.source);
+    const { paletteIds, layout, contrast, error } =
+      parsePaletteViewQuery(this.source);
 
     if (error) {
       const errorEl = doc.createElement("div");
@@ -145,6 +192,63 @@ export class PaletteViewChild extends MarkdownRenderChild {
         header.appendChild(link);
       }
 
+      const countEl = doc.createElement("span");
+      countEl.className = "mcp-palette-count";
+      countEl.textContent = String(palette.colors.length);
+      header.appendChild(countEl);
+
+      const copyCssBtn = doc.createElement("button");
+      copyCssBtn.type = "button";
+      copyCssBtn.className = "mcp-copy-css-btn";
+      copyCssBtn.setAttribute("aria-label", `Copy CSS for ${palette.name}`);
+      copyCssBtn.textContent = "Copy CSS";
+      copyCssBtn.addEventListener("click", () => {
+        const css = exportAsCss(this.store.snapshot, [palette.id]);
+        void copyWithNotice(css, `Copied CSS for ${palette.name}`);
+      });
+      header.appendChild(copyCssBtn);
+
+      if (layout === "strip") {
+        const strip = doc.createElement("div");
+        strip.className = "mcp-view-strip";
+        section.appendChild(strip);
+
+        for (const color of palette.colors) {
+          const cssVar = cssVarFor(palette.id, color.id);
+          const hex = color.hex;
+          const name = color.name;
+          const label = `${name} · ${hex} · ${cssVar}`;
+
+          const segment = doc.createElement("button");
+          segment.type = "button";
+          segment.className = "mcp-strip-segment";
+          segment.title = label;
+          segment.setAttribute("aria-label", label);
+          segment.dataset.hex = hex;
+          segment.dataset.cssVar = cssVar;
+          segment.dataset.paletteId = palette.id;
+          segment.dataset.colorId = color.id;
+          strip.appendChild(segment);
+
+          const fill = doc.createElement("span");
+          fill.className = "mcp-strip-fill";
+          fill.style.background = `var(${cssVar}, ${hex})`;
+          segment.appendChild(fill);
+
+          const caption = doc.createElement("span");
+          caption.className = "mcp-strip-caption";
+          caption.textContent = `${name} ${hex}`;
+          segment.appendChild(caption);
+
+          segment.addEventListener("click", () => {
+            void copyWithNotice(hex, `Copied ${hex} (${name})`);
+          });
+
+          attachColorContextMenu(segment, hex, cssVar, name);
+        }
+        continue;
+      }
+
       const grid = doc.createElement("div");
       grid.className = "mcp-view-grid";
       section.appendChild(grid);
@@ -184,36 +288,32 @@ export class PaletteViewChild extends MarkdownRenderChild {
         varCode.textContent = cssVar;
         meta.appendChild(varCode);
 
+        if (contrast) {
+          const ratioOnWhite = contrastRatio(hex, "#FFFFFF");
+          const ratioOnBlack = contrastRatio(hex, "#000000");
+          const contrastEl = doc.createElement("span");
+          contrastEl.className = "mcp-view-contrast";
+          contrastEl.textContent =
+            `W ${ratioOnWhite.toFixed(1)} ${wcagGrade(ratioOnWhite)}` +
+            ` · B ${ratioOnBlack.toFixed(1)} ${wcagGrade(ratioOnBlack)}`;
+          meta.appendChild(contrastEl);
+        }
+
+        varCode.addEventListener("click", (event: MouseEvent) => {
+          event.stopPropagation();
+          showCopiedBadge(swatch, "Copied var");
+          void copyWithNotice(
+            `var(${cssVar})`,
+            `Copied var(${cssVar}) (${name})`,
+          );
+        });
+
         swatch.addEventListener("click", () => {
+          showCopiedBadge(swatch, "Copied hex");
           void copyWithNotice(hex, `Copied ${hex} (${name})`);
         });
 
-        swatch.addEventListener("contextmenu", (event: MouseEvent) => {
-          event.preventDefault();
-          const menu = new Menu();
-          menu.addItem((item) => {
-            item
-              .setTitle(`Copy hex (${hex})`)
-              .setIcon("copy")
-              .onClick(() => {
-                void copyWithNotice(hex, `Copied ${hex} (${name})`);
-              });
-          });
-          menu.addItem((item) => {
-            item
-              .setTitle(
-                `Copy CSS variable (var(${cssVar}))`,
-              )
-              .setIcon("copy")
-              .onClick(() => {
-                void copyWithNotice(
-                  `var(${cssVar})`,
-                  `Copied var(${cssVar}) (${name})`,
-                );
-              });
-          });
-          menu.showAtMouseEvent(event);
-        });
+        attachColorContextMenu(swatch, hex, cssVar, name);
       }
     }
   }

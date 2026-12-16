@@ -379,3 +379,332 @@
   background: var(--mcp-swatch,#888);
   cursor: pointer;
 }
+
+/* Settings controls */
+.manage-color-palettes .mcp-settings-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.manage-color-palettes .mcp-inline-chips-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  color: var(--text-normal);
+}
+
+.manage-color-palettes .mcp-inline-chips-toggle {
+  cursor: pointer;
+}
+
+.manage-color-palettes .mcp-settings-filter {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.manage-color-palettes .mcp-add-palette-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0;
+}
+
+.manage-color-palettes .mcp-new-palette-name {
+  min-width: 160px;
+  flex: 1 1 160px;
+}
+
+.manage-color-palettes .mcp-new-palette-url {
+  min-width: 200px;
+  flex: 2 1 200px;
+}
+
+.manage-color-palettes .mcp-add-color-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 0;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.manage-color-palettes .mcp-add-color-picker {
+  width: 36px;
+  height: 28px;
+  min-width: 36px;
+  padding: 0;
+  margin: 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  background: var(--background-primary);
+  cursor: pointer;
+}
+
+.manage-color-palettes .mcp-add-color-hex {
+  min-width: 96px;
+  width: 96px;
+  font-family: var(--font-monospace);
+}
+
+.manage-color-palettes .mcp-add-color-name {
+  min-width: 160px;
+  flex: 1 1 160px;
+}
+
+/* Summary mini dots */
+.manage-color-palettes .mcp-summary-dots {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  align-items: center;
+  margin-left: 2px;
+}
+
+.manage-color-palettes .mcp-summary-dot {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1px solid var(--background-modifier-border);
+}
+
+/* Palette view strip */
+.manage-color-palettes .mcp-view-strip {
+  display: flex;
+  overflow-x: auto;
+  margin: 8px 0 16px;
+}
+
+.manage-color-palettes .mcp-strip-segment {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 56px;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+  color: var(--text-normal);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.manage-color-palettes .mcp-strip-segment:hover {
+  transform: translateY(-2px);
+}
+
+.manage-color-palettes .mcp-strip-fill {
+  display: block;
+  height: 56px;
+  width: 100%;
+  flex: 0 0 auto;
+  background: var(--mcp-swatch, #888);
+}
+
+.manage-color-palettes .mcp-view-strip .mcp-strip-segment:first-child .mcp-strip-fill {
+  border-top-left-radius: 6px;
+  border-bottom-left-radius: 6px;
+}
+
+.manage-color-palettes .mcp-view-strip .mcp-strip-segment:last-child .mcp-strip-fill {
+  border-top-right-radius: 6px;
+  border-bottom-right-radius: 6px;
+}
+
+.manage-color-palettes .mcp-strip-caption {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 2px 0;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Copied badge on view swatches */
+.manage-color-palettes .mcp-view-swatch {
+  position: relative;
+}
+
+.manage-color-palettes .mcp-copied-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-size: 11px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.manage-color-palettes .mcp-copy-css-btn {
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  padding: 2px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.manage-color-palettes .mcp-copy-css-btn:hover {
+  color: var(--text-normal);
+  border-color: var(--text-muted);
+}
+
+.manage-color-palettes .mcp-view-contrast {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 8px 0;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.manage-color-palettes .mcp-view-contrast .mcp-contrast-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  white-space: nowrap;
+}
+
+/* Inline chips in notes (unscoped: chips appear outside palette views) */
+.mcp-inline-chip {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  border-radius: 3px;
+  background: var(--mcp-chip, transparent);
+  vertical-align: -0.1em;
+  margin: 0 2px;
+  cursor: pointer;
+  border: 1px solid var(--background-modifier-border);
+}
+
+/* Import / export modals */
+.manage-color-palettes .mcp-import-textarea {
+  box-sizing: border-box;
+  width: 100%;
+  font-family: var(--font-monospace);
+  margin: 8px 0;
+}
+
+.manage-color-palettes .mcp-import-preview {
+  margin: 8px 0;
+  color: var(--text-normal);
+}
+
+.manage-color-palettes .mcp-import-format {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  text-transform: capitalize;
+}
+
+.manage-color-palettes .mcp-import-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 8px 0;
+}
+
+.manage-color-palettes .mcp-import-swatch {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  border: 1px solid var(--background-modifier-border);
+}
+
+.manage-color-palettes .mcp-import-count {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.manage-color-palettes .mcp-import-warnings {
+  display: block;
+  margin-top: 6px;
+  color: var(--text-error, var(--color-red));
+  font-size: var(--font-ui-smaller);
+}
+
+.manage-color-palettes .mcp-import-target-label {
+  display: block;
+  margin: 12px 0 4px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+}
+
+.manage-color-palettes .mcp-import-target-select,
+.manage-color-palettes .mcp-export-palette-select,
+.manage-color-palettes .mcp-export-format-select {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 4px 0 8px;
+}
+
+.manage-color-palettes .mcp-import-new-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.manage-color-palettes .mcp-import-name,
+.manage-color-palettes .mcp-import-url {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.manage-color-palettes .mcp-export-preview {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin: 8px 0;
+  color: var(--text-normal);
+}
+
+.manage-color-palettes .mcp-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+/* Pickr tray active swatch */
+.mcp-pickr-tray .mcp-swatch-grid button.mcp-swatch.is-active {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}

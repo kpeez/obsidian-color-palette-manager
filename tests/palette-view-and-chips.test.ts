@@ -1,0 +1,447 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Menu, Notice } from "obsidian";
+import type { PaletteSnapshot } from "../src/palettes";
+import { PaletteViewChild } from "../src/palette-view";
+import {
+  ColorChipWidget,
+  InlineChipsManager,
+  createInlineChipsEditorExtension,
+  createInlineChipsPostProcessor,
+  findInlineColorTokens,
+} from "../src/inline-chips";
+
+const SNAPSHOT: PaletteSnapshot = {
+  version: 1,
+  palettes: [
+    {
+      id: "personal",
+      name: "Personal picks",
+      colors: [
+        { id: "klein-blue", name: "Klein blue", hex: "#002FA7" },
+        { id: "paper-white", name: "Paper white", hex: "#FFFFFF" },
+      ],
+    },
+  ],
+};
+
+function fakeStore(snapshot: PaletteSnapshot = SNAPSHOT) {
+  return {
+    snapshot,
+    subscribe(fn: (s: { kind: string; snapshot: PaletteSnapshot }) => void) {
+      fn({ kind: "ready", snapshot });
+      return () => {};
+    },
+  };
+}
+
+const noticeMessages = (): string[] =>
+  (Notice as unknown as { messages: string[] }).messages;
+
+async function flush(): Promise<void> {
+  await Promise.resolve();
+  await new Promise((r) => setTimeout(r, 0));
+  await Promise.resolve();
+}
+
+function installClipboard() {
+  const writeText = vi.fn(async (_text: string) => {});
+  Object.defineProperty(navigator, "clipboard", {
+    value: { writeText },
+    configurable: true,
+  });
+  return writeText;
+}
+
+beforeEach(() => {
+  noticeMessages().length = 0;
+  document.body.innerHTML = "";
+});
+
+describe("findInlineColorTokens", () => {
+  it("finds a known CSS variable token with enrichment and offsets", () => {
+    const text = "a --palette-personal-klein-blue b";
+    const tokens = findInlineColorTokens(text, SNAPSHOT);
+    expect(tokens).toHaveLength(1);
+    const token = tokens[0];
+    expect(token.kind).toBe("var");
+    expect(token.text).toBe("--palette-personal-klein-blue");
+    expect(token.start).toBe(2);
+    expect(token.end).toBe(2 + "--palette-personal-klein-blue".length);
+    expect(text.slice(token.start, token.end)).toBe(token.text);
+    expect(token.hex).toBe("#002FA7");
+    expect(token.name).toBe("Klein blue");
+    expect(token.paletteName).toBe("Personal picks");
+    expect(token.paletteId).toBe("personal");
+    expect(token.colorId).toBe("klein-blue");
+    expect(token.cssVar).toBe("--palette-personal-klein-blue");
+  });
+
+  it("skips unknown CSS variables", () => {
+    const tokens = findInlineColorTokens(
+      "--palette-personal-nope --palette-nope-klein-blue --palette-personal-klein-blue",
+      SNAPSHOT,
+    );
+    expect(tokens).toHaveLength(1);
+    expect(tokens[0].cssVar).toBe("--palette-personal-klein-blue");
+  });
+
+  it("finds a bare hex token and enriches it from the snapshot", () => {
+    const tokens = findInlineColorTokens("color #002fa7 here", SNAPSHOT);
+    expect(tokens).toHaveLength(1);
+    expect(tokens[0].kind).toBe("hex");
+    expect(tokens[0].hex).toBe("#002FA7");
+    expect(tokens[0].text).toBe("#002fa7");
+    expect(tokens[0].name).toBe("Klein blue");
+    expect(tokens[0].paletteName).toBe("Personal picks");
+    expect(tokens[0].paletteId).toBe("personal");
+    expect(tokens[0].colorId).toBe("klein-blue");
+    expect(tokens[0].cssVar).toBe("--palette-personal-klein-blue");
+  });
+
+  it("finds a bare hex token with no snapshot match", () => {
+    const tokens = findInlineColorTokens("color #123abc here", SNAPSHOT);
+    expect(tokens).toHaveLength(1);
+    expect(tokens[0].kind).toBe("hex");
+    expect(tokens[0].hex).toBe("#123ABC");
+    expect(tokens[0].name).toBeUndefined();
+    expect(tokens[0].cssVar).toBeUndefined();
+  });
+
+  it("excludes hexes preceded by a word character or an ampersand", () => {
+    expect(findInlineColorTokens("foo#123456", SNAPSHOT)).toEqual([]);
+    expect(findInlineColorTokens("&#123456;", SNAPSHOT)).toEqual([]);
+    expect(findInlineColorTokens("bar_#123456", SNAPSHOT)).toEqual([]);
+    expect(findInlineColorTokens("9#123456", SNAPSHOT)).toEqual([]);
+  });
+
+  it("excludes a 7-digit hex run", () => {
+    expect(findInlineColorTokens("#1234567", SNAPSHOT)).toEqual([]);
+  });
+
+  it("returns non-overlapping tokens sorted by start", () => {
+    const tokens = findInlineColorTokens(
+      "#FFFFFF then --palette-personal-klein-blue then #002FA7",
+      SNAPSHOT,
+    );
+    expect(tokens.map((t) => t.kind)).toEqual(["hex", "var", "hex"]);
+    expect(tokens[0].start).toBeLessThan(tokens[1].start);
+    expect(tokens[1].start).toBeLessThan(tokens[2].start);
+  });
+
+  it("finds the variable inside var(...) without the parentheses", () => {
+    const tokens = findInlineColorTokens(
+      "background: var(--palette-personal-klein-blue);",
+      SNAPSHOT,
+    );
+    expect(tokens).toHaveLength(1);
+    expect(tokens[0].text).toBe("--palette-personal-klein-blue");
+  });
+});
+
+describe("createInlineChipsPostProcessor", () => {
+  function buildDom(): HTMLElement {
+    const el = document.createElement("div");
+    el.innerHTML =
+      `<p>Use <code>--palette-personal-klein-blue</code> and #002fa7 here</p>` +
+      `<pre>--palette-personal-klein-blue #002FA7</pre>` +
+      `<p><a href="#002FA7">link #002FA7</a> plain #002FA7</p>` +
+      `<div class="palette-view">#002FA7</div>`;
+    document.body.appendChild(el);
+    return el;
+  }
+
+  it("inserts no chips when disabled", () => {
+    const el = buildDom();
+    const process = createInlineChipsPostProcessor(
+      { snapshot: SNAPSHOT },
+      () => false,
+    );
+    process(el);
+    expect(el.querySelectorAll(".mcp-inline-chip")).toHaveLength(0);
+  });
+
+  it("inserts chips for variables and hexes, skipping pre, anchors and palette-view", () => {
+    const el = buildDom();
+    const process = createInlineChipsPostProcessor(
+      { snapshot: SNAPSHOT },
+      () => true,
+    );
+    process(el);
+
+    const chips = el.querySelectorAll<HTMLElement>(".mcp-inline-chip");
+    // var in <code>, hex in first <p>, hex after the anchor paragraph = 3.
+    expect(chips).toHaveLength(3);
+
+    const varChip = el.querySelector<HTMLElement>("code .mcp-inline-chip");
+    expect(varChip).not.toBeNull();
+    expect(varChip!.style.getPropertyValue("--mcp-chip")).toBe("#002FA7");
+    expect(varChip!.dataset.copy).toBe("var(--palette-personal-klein-blue)");
+    expect(varChip!.title).toBe(
+      "Klein blue · #002FA7 · var(--palette-personal-klein-blue)",
+    );
+    // Token text stays after the chip.
+    expect(varChip!.nextSibling?.textContent).toBe(
+      "--palette-personal-klein-blue",
+    );
+
+    const hexChip = chips[1];
+    expect(hexChip.dataset.copy).toBe("#002FA7");
+    expect(hexChip.title).toBe("Klein blue · #002FA7");
+    expect(hexChip.style.getPropertyValue("--mcp-chip")).toBe("#002FA7");
+
+    expect(el.querySelector("pre .mcp-inline-chip")).toBeNull();
+    expect(el.querySelector("pre")!.textContent).toContain(
+      "--palette-personal-klein-blue #002FA7",
+    );
+    expect(el.querySelector("a .mcp-inline-chip")).toBeNull();
+    expect(el.querySelector(".palette-view .mcp-inline-chip")).toBeNull();
+  });
+
+  it("copies the chip value on click with a Notice", async () => {
+    const writeText = installClipboard();
+    const el = buildDom();
+    const process = createInlineChipsPostProcessor(
+      { snapshot: SNAPSHOT },
+      () => true,
+    );
+    process(el);
+    const chip = el.querySelector<HTMLElement>("code .mcp-inline-chip");
+    expect(chip).not.toBeNull();
+    chip!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await flush();
+    expect(writeText).toHaveBeenCalledWith(
+      "var(--palette-personal-klein-blue)",
+    );
+    expect(noticeMessages().join("\n")).toContain(
+      "Copied var(--palette-personal-klein-blue)",
+    );
+  });
+});
+
+describe("inline chips CM6 helpers", () => {
+  it("manager exposes a compartment extension and refresh dispatches a reconfigure", () => {
+    const manager = new InlineChipsManager({ snapshot: SNAPSHOT }, () => true);
+    expect(manager.compartment).toBeDefined();
+    expect(manager.extension).toBeDefined();
+    expect(
+      createInlineChipsEditorExtension({ snapshot: SNAPSHOT }, () => true),
+    ).toBeDefined();
+
+    const dispatch = vi.fn();
+    manager.refresh({ dispatch } as never);
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(dispatch.mock.calls[0][0].effects).toBeDefined();
+  });
+
+  it("ColorChipWidget compares by hex and copy text and renders a chip span", () => {
+    const a = new ColorChipWidget("#002FA7", "#002FA7", "Klein blue");
+    const b = new ColorChipWidget("#002FA7", "#002FA7", "Other title");
+    const c = new ColorChipWidget("#FFFFFF", "#FFFFFF", "Klein blue");
+    expect(a.eq(b as never)).toBe(true);
+    expect(a.eq(c as never)).toBe(false);
+
+    const dom = a.toDOM({ dom: document.createElement("div") } as never);
+    expect(dom.className).toContain("mcp-inline-chip");
+    expect(dom.className).toContain("cm-chip");
+    expect(dom.style.getPropertyValue("--mcp-chip")).toBe("#002FA7");
+    expect(dom.title).toBe("Klein blue");
+  });
+});
+
+describe("PaletteViewChild upgrades", () => {
+  function render(source: string): HTMLElement {
+    const el = document.createElement("div");
+    const child = new PaletteViewChild(el, source, fakeStore() as never);
+    child.onload();
+    return el;
+  }
+
+  it("renders cards by default with count badge and Copy CSS button", async () => {
+    const writeText = installClipboard();
+    const el = render("palettes: [personal]");
+    expect(el.querySelectorAll(".mcp-view-swatch")).toHaveLength(2);
+    expect(el.querySelector(".mcp-view-strip")).toBeNull();
+
+    const badge = el.querySelector(".mcp-palette-count");
+    expect(badge).not.toBeNull();
+    expect(badge!.textContent).toBe("2");
+
+    const copyCss = el.querySelector<HTMLButtonElement>(".mcp-copy-css-btn");
+    expect(copyCss).not.toBeNull();
+    expect(copyCss!.type).toBe("button");
+    expect(copyCss!.textContent).toBe("Copy CSS");
+    expect(copyCss!.getAttribute("aria-label")).toBe(
+      "Copy CSS for Personal picks",
+    );
+
+    copyCss!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await flush();
+    const copied = String(writeText.mock.calls[0]?.[0] ?? "");
+    expect(copied).toContain("--palette-personal-klein-blue");
+    expect(copied).toContain("#002FA7");
+    expect(noticeMessages().join("\n")).toContain("Copied CSS");
+  });
+
+  it("card click copies hex and shows a Copied hex badge (one at a time)", async () => {
+    const writeText = installClipboard();
+    const el = render("palettes: [personal]");
+    const swatch = el.querySelector<HTMLElement>(".mcp-view-swatch");
+    expect(swatch).not.toBeNull();
+
+    swatch!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    const badge = swatch!.querySelector(".mcp-copied-badge");
+    expect(badge).not.toBeNull();
+    expect(badge!.textContent).toBe("Copied hex");
+    await flush();
+    expect(writeText).toHaveBeenCalledWith("#002FA7");
+    expect(noticeMessages().join("\n")).toContain("Copied #002FA7 (Klein blue)");
+
+    swatch!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(swatch!.querySelectorAll(".mcp-copied-badge")).toHaveLength(1);
+    await flush();
+  });
+
+  it("var pill click copies var(...) only, shows Copied var badge, and does not copy hex", async () => {
+    const writeText = installClipboard();
+    const el = render("palettes: [personal]");
+    const swatch = el.querySelector<HTMLElement>(".mcp-view-swatch");
+    const varCode = swatch!.querySelector<HTMLElement>(".mcp-view-var");
+    expect(varCode).not.toBeNull();
+
+    varCode!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    const badge = swatch!.querySelector(".mcp-copied-badge");
+    expect(badge).not.toBeNull();
+    expect(badge!.textContent).toBe("Copied var");
+    await flush();
+    expect(writeText).toHaveBeenCalledWith(
+      "var(--palette-personal-klein-blue)",
+    );
+    expect(writeText).not.toHaveBeenCalledWith("#002FA7");
+    expect(noticeMessages().join("\n")).toContain(
+      "Copied var(--palette-personal-klein-blue) (Klein blue)",
+    );
+  });
+
+  it("contrast:true adds a contrast pill per card", () => {
+    const el = render("contrast: true\npalettes: [personal]");
+    const pills = el.querySelectorAll(".mcp-view-contrast");
+    expect(pills).toHaveLength(2);
+    for (const pill of pills) {
+      expect(pill.textContent).toMatch(
+        /^W \d+\.\d (AAA|AA|AA Large|Fail) · B \d+\.\d (AAA|AA|AA Large|Fail)$/,
+      );
+    }
+    // Paper white is certain: 1.0 on white, 21.0 on black.
+    const texts = [...pills].map((p) => p.textContent ?? "");
+    expect(texts.join("\n")).toContain("W 1.0 Fail · B 21.0 AAA");
+    const kleinPill = pills[0];
+    expect(kleinPill.textContent).toMatch(/^W \d+\.\d AAA · B \d+\.\d Fail$/);
+  });
+
+  it("no contrast pill by default", () => {
+    const el = render("palettes: [personal]");
+    expect(el.querySelector(".mcp-view-contrast")).toBeNull();
+  });
+
+  it("layout strip renders segments with title, caption and hex copy on click", async () => {
+    const writeText = installClipboard();
+    const el = render("layout: strip\npalettes: [personal]");
+    const strip = el.querySelector(".mcp-view-strip");
+    expect(strip).not.toBeNull();
+    expect(el.querySelector(".mcp-view-grid")).toBeNull();
+    expect(el.querySelector(".mcp-view-swatch")).toBeNull();
+
+    const segments =
+      strip!.querySelectorAll<HTMLButtonElement>(".mcp-strip-segment");
+    expect(segments).toHaveLength(2);
+    const first = segments[0];
+    expect(first.type).toBe("button");
+    expect(first.title).toBe(
+      "Klein blue · #002FA7 · --palette-personal-klein-blue",
+    );
+    expect(first.getAttribute("aria-label")).toBe(first.title);
+    expect(first.dataset.hex).toBe("#002FA7");
+    const fill = first.querySelector<HTMLElement>(".mcp-strip-fill");
+    expect(fill).not.toBeNull();
+    expect(fill!.style.background).toContain(
+      "var(--palette-personal-klein-blue, #002FA7)",
+    );
+    const caption = first.querySelector(".mcp-strip-caption");
+    expect(caption).not.toBeNull();
+    expect(caption!.textContent).toContain("Klein blue");
+    expect(caption!.textContent).toContain("#002FA7");
+
+    first.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await flush();
+    expect(writeText).toHaveBeenCalledWith("#002FA7");
+    expect(noticeMessages().join("\n")).toContain("Copied #002FA7 (Klein blue)");
+  });
+
+  it("strip context menu offers Copy hex and Copy CSS variable", async () => {
+    const writeText = installClipboard();
+    const el = render("layout: strip\npalettes: [personal]");
+    const segment = el.querySelector<HTMLElement>(".mcp-strip-segment");
+    expect(segment).not.toBeNull();
+
+    const original = Menu.prototype.showAtMouseEvent;
+    let captured: InstanceType<typeof Menu> | null = null;
+    Menu.prototype.showAtMouseEvent = function (this: InstanceType<typeof Menu>) {
+      captured = this;
+    } as never;
+    try {
+      segment!.dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
+      );
+    } finally {
+      Menu.prototype.showAtMouseEvent = original;
+    }
+    expect(captured).not.toBeNull();
+    const items = (captured as unknown as { items: any[] }).items;
+    const titles = items.map((i) => i.title);
+    expect(titles).toContain("Copy hex (#002FA7)");
+    expect(titles).toContain(
+      "Copy CSS variable (var(--palette-personal-klein-blue))",
+    );
+    const varItem = items.find((i) =>
+      String(i.title).includes("Copy CSS variable"),
+    );
+    varItem._fn();
+    await flush();
+    expect(writeText).toHaveBeenCalledWith(
+      "var(--palette-personal-klein-blue)",
+    );
+  });
+
+  it("cards context menu still offers Copy hex and Copy CSS variable", () => {
+    const el = render("palettes: [personal]");
+    const swatch = el.querySelector<HTMLElement>(".mcp-view-swatch");
+    expect(swatch).not.toBeNull();
+    const original = Menu.prototype.showAtMouseEvent;
+    let captured: InstanceType<typeof Menu> | null = null;
+    Menu.prototype.showAtMouseEvent = function (this: InstanceType<typeof Menu>) {
+      captured = this;
+    } as never;
+    try {
+      swatch!.dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
+      );
+    } finally {
+      Menu.prototype.showAtMouseEvent = original;
+    }
+    const items = (captured as unknown as { items: any[] }).items;
+    const titles = items.map((i) => i.title);
+    expect(titles).toContain("Copy hex (#002FA7)");
+    expect(titles).toContain(
+      "Copy CSS variable (var(--palette-personal-klein-blue))",
+    );
+  });
+
+  it("shows an error block for an invalid layout", () => {
+    const el = render("layout: grid\npalettes: [personal]");
+    const errorEl = el.querySelector(".mcp-error");
+    expect(errorEl).not.toBeNull();
+    expect(errorEl!.textContent).toContain("Invalid palette-view block");
+    expect(el.querySelector(".mcp-view-swatch")).toBeNull();
+    expect(el.querySelector(".mcp-view-strip")).toBeNull();
+  });
+});

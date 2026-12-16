@@ -8,6 +8,7 @@ import {
   type PaletteDraft,
   type PaletteSnapshot,
 } from "./palettes";
+import { ExportPaletteModal, ImportPaletteModal } from "./import-export-modals";
 
 export interface PaletteStoreLike {
   state:
@@ -114,15 +115,22 @@ function textInput(
 
 export class PaletteSettingsTab extends PluginSettingTab {
   store: PaletteStoreLike;
+  private pluginArg: any;
   draft: PaletteDraft | null = null;
   unsubscribe: (() => void) | null = null;
   _visible = false;
+  filterText = "";
   private lastPersistedJson: string | null = null;
   private openPaletteIds: Set<string> | null = null;
 
   constructor(app: any, plugin: any, store: PaletteStoreLike) {
     super(app, plugin);
+    this.pluginArg = plugin;
     this.store = store;
+  }
+
+  private pluginObject(): any {
+    return (this as any).plugin ?? this.pluginArg ?? null;
   }
 
   display(): void {
@@ -238,6 +246,143 @@ export class PaletteSettingsTab extends PluginSettingTab {
     return this.persistDraft();
   }
 
+  private renderTopControls(): HTMLElement {
+    const controls = el("div", "mcp-settings-controls");
+
+    const pluginAny = this.pluginObject();
+    const toggleRow = el("label", "mcp-inline-chips-toggle-row");
+    const toggle = el("input", "mcp-inline-chips-toggle");
+    toggle.type = "checkbox";
+    toggle.checked = pluginAny?.settings?.inlineChips ?? true;
+    toggle.addEventListener("change", () => {
+      const value = toggle.checked;
+      const p = this.pluginObject();
+      if (p) {
+        if (!p.settings || typeof p.settings !== "object") p.settings = {};
+        p.settings.inlineChips = value;
+        try {
+          const result = p.persistSettings?.();
+          if (result && typeof result.catch === "function") {
+            result.catch(() => {});
+          }
+        } catch {
+          // Ignore persist failures; the setting is still applied in memory.
+        }
+        try {
+          p.onInlineChipsChange?.(value);
+        } catch {
+          // Ignore handler failures.
+        }
+      }
+    });
+    toggleRow.appendChild(el("span", "mcp-inline-chips-label", "Inline color chips in notes"));
+    toggleRow.appendChild(toggle);
+    controls.appendChild(toggleRow);
+
+    const filter = el("input", "mcp-settings-filter");
+    filter.type = "text";
+    filter.placeholder = "Filter palettes and colors...";
+    filter.setAttribute("aria-label", "Filter palettes and colors");
+    filter.value = this.filterText ?? "";
+    filter.addEventListener("input", () => {
+      this.filterText = filter.value;
+      const containerEl = this.containerEl as unknown as HTMLElement;
+      const palettesWrap = containerEl?.querySelector<HTMLElement>(".mcp-palettes");
+      if (palettesWrap) {
+        clearElement(palettesWrap);
+        this.renderPaletteList(palettesWrap);
+      }
+    });
+    controls.appendChild(filter);
+
+    return controls;
+  }
+
+  private renderAddPaletteForm(): HTMLElement {
+    const form = el("div", "mcp-add-palette-form");
+    const nameInput = textInput("", {
+      className: "mcp-new-palette-name",
+      placeholder: "Palette name",
+      ariaLabel: "New palette name",
+    });
+    const urlInput = textInput("", {
+      className: "mcp-new-palette-url",
+      placeholder: "URL (optional)",
+      ariaLabel: "New palette URL",
+    });
+    const addBtn = buttonEl("Add palette", { className: "mcp-add-palette-button" });
+    addBtn.addEventListener("click", () => {
+      const name = nameInput.value.trim() || "New palette";
+      const url = urlInput.value.trim();
+      const draft = this.ensureDraft();
+      const takenPaletteIds = new Set(draft.palettes.map((p) => p.id));
+      const newId = uniqueId(slugifyId(name), takenPaletteIds);
+      draft.palettes.push({
+        id: newId,
+        name,
+        ...(url ? { url } : {}),
+        colors: [
+          {
+            id: uniqueId(slugifyId("New color"), new Set()),
+            name: "New color",
+            hex: "#000000",
+          },
+        ],
+      });
+      if (!this.openPaletteIds) this.openPaletteIds = new Set();
+      this.openPaletteIds.add(newId);
+      this.render();
+      void this.persistDraft();
+    });
+    form.appendChild(nameInput);
+    form.appendChild(urlInput);
+    form.appendChild(addBtn);
+    return form;
+  }
+
+  private renderPaletteList(palettesWrap: HTMLElement): void {
+    const state: any = (this.store as any)?.state;
+    const kind: string = typeof state?.kind === "string" ? state.kind : "ready";
+    const editable = kind === "ready";
+    const source: PaletteSnapshot = editable ? this.ensureDraft() : this.storeSnapshot();
+    if (this.openPaletteIds === null) {
+      this.openPaletteIds = new Set(
+        source.palettes.length > 0 ? [source.palettes[0].id] : [],
+      );
+    }
+    const filter = (this.filterText ?? "").trim().toLowerCase();
+    source.palettes.forEach((palette, paletteIndex) => {
+      let visibleColorIndices: Set<number> | null = null;
+      let forceOpen = false;
+      if (filter) {
+        const paletteMatches =
+          palette.name.toLowerCase().includes(filter) ||
+          palette.id.toLowerCase().includes(filter);
+        if (!paletteMatches) {
+          const matching = new Set<number>();
+          palette.colors.forEach((color, colorIndex) => {
+            if (
+              color.name.toLowerCase().includes(filter) ||
+              color.hex.toLowerCase().includes(filter) ||
+              color.id.toLowerCase().includes(filter)
+            ) {
+              matching.add(colorIndex);
+            }
+          });
+          if (matching.size === 0) return;
+          visibleColorIndices = matching;
+        }
+        forceOpen = true;
+      }
+      palettesWrap.appendChild(
+        this.renderPalette(palette, paletteIndex, source.palettes.length, editable, {
+          visibleColorIndices,
+          forceOpen,
+        }),
+      );
+    });
+  }
+
   render(): void {
     const container = this.containerEl as unknown as HTMLElement;
     if (!container) return;
@@ -259,6 +404,8 @@ export class PaletteSettingsTab extends PluginSettingTab {
     }
 
     container.appendChild(el("h2", undefined, "Manage Color Palettes"));
+
+    container.appendChild(this.renderTopControls());
 
     if (kind === "missing") {
       const banner = el("div", "mcp-banner mcp-banner-info");
@@ -330,36 +477,31 @@ export class PaletteSettingsTab extends PluginSettingTab {
         ),
       );
       const actions = el("div", "mcp-banner-actions");
-      const addPaletteBtn = buttonEl("Add palette", {
-        className: "mcp-add-palette-button",
+      const importBtn = buttonEl("Import palette…", {
+        className: "mcp-import-button",
       });
-      addPaletteBtn.addEventListener("click", () => {
-        const draft = this.ensureDraft();
-        const takenPaletteIds = new Set(draft.palettes.map((p) => p.id));
-        const newId = uniqueId(slugifyId("New palette"), takenPaletteIds);
-        draft.palettes.push({
-          id: newId,
-          name: "New palette",
-          colors: [
-            {
-              id: uniqueId(slugifyId("New color"), new Set()),
-              name: "New color",
-              hex: "#000000",
-            },
-          ],
-        });
-        this.openPaletteIds?.add(newId);
-        this.render();
-        void this.persistDraft();
+      importBtn.addEventListener("click", () => {
+        new ImportPaletteModal(this.app, this.store as any).open();
+      });
+      const exportBtn = buttonEl("Export…", {
+        className: "mcp-export-button",
+      });
+      exportBtn.addEventListener("click", () => {
+        new ExportPaletteModal(this.app, this.store as any).open();
       });
       const reloadBtn = buttonEl("Reload", { className: "mcp-reload-button" });
       reloadBtn.addEventListener("click", () => {
         void this.reload();
       });
-      actions.appendChild(addPaletteBtn);
+      actions.appendChild(importBtn);
+      actions.appendChild(exportBtn);
       actions.appendChild(reloadBtn);
       banner.appendChild(actions);
       container.appendChild(banner);
+    }
+
+    if (editable) {
+      container.appendChild(this.renderAddPaletteForm());
     }
 
     if (this.openPaletteIds === null) {
@@ -368,11 +510,7 @@ export class PaletteSettingsTab extends PluginSettingTab {
       );
     }
     const palettesWrap = el("div", "mcp-palettes");
-    source.palettes.forEach((palette, paletteIndex) => {
-      palettesWrap.appendChild(
-        this.renderPalette(palette, paletteIndex, source.palettes.length, editable),
-      );
-    });
+    this.renderPaletteList(palettesWrap);
     container.appendChild(palettesWrap);
   }
 
@@ -392,9 +530,11 @@ export class PaletteSettingsTab extends PluginSettingTab {
     paletteIndex: number,
     paletteCount: number,
     editable: boolean,
+    opts: { visibleColorIndices?: Set<number> | null; forceOpen?: boolean } = {},
   ): HTMLElement {
     const details = el("details", "mcp-palette-block");
-    const isOpen = this.openPaletteIds?.has(palette.id) ?? paletteIndex === 0;
+    const isOpen =
+      opts.forceOpen ?? (this.openPaletteIds?.has(palette.id) ?? paletteIndex === 0);
     details.open = isOpen;
     if (isOpen) details.setAttribute("open", "");
     details.addEventListener("toggle", () => {
@@ -413,6 +553,14 @@ export class PaletteSettingsTab extends PluginSettingTab {
       el("span", "mcp-palette-count", `(${palette.colors.length})`),
     );
     summary.appendChild(el("code", "mcp-palette-id", palette.id));
+    const dots = el("span", "mcp-summary-dots");
+    for (const color of palette.colors.slice(0, 12)) {
+      const dot = el("span", "mcp-summary-dot");
+      dot.style.background = color.hex;
+      dot.title = color.name;
+      dots.appendChild(dot);
+    }
+    summary.appendChild(dots);
     details.appendChild(summary);
 
     const controls = el("div", "mcp-palette-controls");
@@ -511,30 +659,20 @@ export class PaletteSettingsTab extends PluginSettingTab {
 
     const colorsWrap = el("div", "mcp-color-list");
     palette.colors.forEach((color, colorIndex) => {
+      if (opts.visibleColorIndices && !opts.visibleColorIndices.has(colorIndex)) {
+        return;
+      }
       colorsWrap.appendChild(
         this.renderColorRow(palette, paletteIndex, color, colorIndex, editable),
       );
     });
+
+    if (editable) {
+      colorsWrap.appendChild(this.renderAddColorRow(paletteIndex));
+    }
     details.appendChild(colorsWrap);
 
     if (editable) {
-      const addColorBtn = buttonEl("Add color", {
-        className: "mcp-add-color-button",
-      });
-      addColorBtn.addEventListener("click", () => {
-        const draft = this.ensureDraft();
-        const draftPalette = draft.palettes[paletteIndex];
-        if (!draftPalette) return;
-        const taken = new Set(draftPalette.colors.map((c) => c.id));
-        draftPalette.colors.push({
-          id: uniqueId(slugifyId("New color"), taken),
-          name: "New color",
-          hex: "#000000",
-        });
-        this.render();
-        void this.persistDraft();
-      });
-      details.appendChild(addColorBtn);
       details.appendChild(
         el(
           "p",
@@ -545,6 +683,73 @@ export class PaletteSettingsTab extends PluginSettingTab {
     }
 
     return details;
+  }
+
+  private renderAddColorRow(paletteIndex: number): HTMLElement {
+    const row = el("div", "mcp-add-color-row");
+
+    const picker = el("input", "mcp-add-color-picker");
+    picker.type = "color";
+    picker.value = "#000000";
+    picker.setAttribute("aria-label", "New color");
+
+    const hexInput = textInput("#000000", {
+      className: "mcp-add-color-hex",
+      placeholder: "#RRGGBB",
+      ariaLabel: "New color hex",
+    });
+
+    picker.addEventListener("input", () => {
+      try {
+        const normalized = normalizeHex(picker.value);
+        picker.value = normalized;
+        hexInput.value = normalized;
+      } catch {
+        hexInput.value = picker.value;
+      }
+    });
+    hexInput.addEventListener("input", () => {
+      try {
+        picker.value = normalizeHex(hexInput.value);
+      } catch {
+        // Keep the typed text; Add reports the error.
+      }
+    });
+
+    const nameInput = textInput("", {
+      className: "mcp-add-color-name",
+      placeholder: "Color name",
+      ariaLabel: "New color name",
+    });
+
+    const addBtn = buttonEl("Add color", { className: "mcp-add-color-button" });
+    addBtn.addEventListener("click", () => {
+      const name = nameInput.value.trim() || "New color";
+      let hex: string;
+      try {
+        hex = normalizeHex(hexInput.value);
+      } catch (e) {
+        new Notice((e as Error)?.message ?? String(e));
+        return;
+      }
+      const draft = this.ensureDraft();
+      const draftPalette = draft.palettes[paletteIndex];
+      if (!draftPalette) return;
+      const taken = new Set(draftPalette.colors.map((c) => c.id));
+      draftPalette.colors.push({
+        id: uniqueId(slugifyId(name), taken),
+        name,
+        hex,
+      });
+      this.render();
+      void this.persistDraft();
+    });
+
+    row.appendChild(picker);
+    row.appendChild(hexInput);
+    row.appendChild(nameInput);
+    row.appendChild(addBtn);
+    return row;
   }
 
   private renderColorRow(

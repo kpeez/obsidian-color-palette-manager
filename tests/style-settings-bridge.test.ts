@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { Notice } from "obsidian";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Menu, Notice } from "obsidian";
 import type { PaletteSnapshot } from "../src/palettes";
 import {
   StyleSettingsBridge,
@@ -9,6 +9,7 @@ import {
   isOpacityEnabled,
   parsePcrAlpha,
   parseRgbChannels,
+  readActiveHex,
   rgbMatches,
   type SnapshotSource,
 } from "../src/style-settings-bridge";
@@ -524,5 +525,272 @@ describe("StyleSettingsBridge", () => {
     expect(document.querySelector(".mcp-pickr-tray")).toBeNull();
 
     expect(() => bridge.destroy()).not.toThrow();
+  });
+});
+
+// ---------- v0.2 additions ----------
+
+describe("readActiveHex", () => {
+  it("reads and normalizes the .pcr-result value", () => {
+    const dom = buildPickrDom({ simulator: true });
+    dom.result.value = "#002fa7";
+    expect(readActiveHex(dom.app)).toBe("#002FA7");
+  });
+
+  it("accepts 3-digit and 8-digit result values", () => {
+    const dom = buildPickrDom({ simulator: true });
+    dom.result.value = "#abc";
+    expect(readActiveHex(dom.app)).toBe("#AABBCC");
+    dom.result.value = "#002fa7ff";
+    expect(readActiveHex(dom.app)).toBe("#002FA7");
+  });
+
+  it("falls back to .pcr-current-color rgb() when result is invalid", () => {
+    const dom = buildPickrDom({
+      simulator: true,
+      initialStyle: "--pcr-color: rgb(0,47,167)",
+    });
+    dom.result.value = "not-a-hex";
+    expect(readActiveHex(dom.app)).toBe("#002FA7");
+  });
+
+  it("falls back to the style attribute --pcr-color value", () => {
+    const app = document.createElement("div");
+    document.body.appendChild(app);
+    app.innerHTML = `
+      <div class="pcr-current-color" style="--pcr-color: rgba(0, 47, 167, 0.5)"></div>
+      <input class="pcr-result" value="">`;
+    expect(readActiveHex(app)).toBe("#002FA7");
+  });
+
+  it("returns null when neither source yields a color", () => {
+    const app = document.createElement("div");
+    document.body.appendChild(app);
+    app.innerHTML = `<input class="pcr-result" value="nope">`;
+    expect(readActiveHex(app)).toBeNull();
+    const empty = document.createElement("div");
+    document.body.appendChild(empty);
+    expect(readActiveHex(empty)).toBeNull();
+  });
+});
+
+describe("active color highlight", () => {
+  it("marks the matching swatch is-active and labels the tray Active:", () => {
+    const store = new FakeStore(makeSnapshot());
+    const dom = buildPickrDom({ simulator: true });
+    dom.result.value = "#112233";
+    const bridge = makeBridge(store);
+    bridge.attach();
+    const tray = openTray(dom);
+
+    const all = swatches(tray);
+    const active = all.filter((s) => s.classList.contains("is-active"));
+    expect(active).toHaveLength(1);
+    expect(active[0].dataset.hex).toBe("#112233");
+    expect(active[0].dataset.active).toBe("true");
+
+    const hoverLabel = tray.querySelector(".mcp-hover-label");
+    expect(hoverLabel?.textContent?.startsWith("Active:")).toBe(true);
+    expect(hoverLabel?.textContent).toBe("Active: Harbor Ink · #112233");
+
+    // Hovering another swatch, then leaving, restores the Active: label.
+    all[1].dispatchEvent(new Event("mouseenter"));
+    expect(hoverLabel?.textContent).toBe("Sea Foam · #AABBCC");
+    all[1].dispatchEvent(new Event("mouseleave"));
+    expect(hoverLabel?.textContent).toBe("Active: Harbor Ink · #112233");
+
+    bridge.destroy();
+  });
+
+  it("shows the plain hint when no palette color is active", () => {
+    const store = new FakeStore(makeSnapshot());
+    const dom = buildPickrDom({ simulator: true });
+    dom.result.value = "#000000";
+    const bridge = makeBridge(store);
+    bridge.attach();
+    const tray = openTray(dom);
+    expect(swatches(tray).some((s) => s.classList.contains("is-active"))).toBe(
+      false,
+    );
+    expect(tray.querySelector(".mcp-hover-label")?.textContent).toBe(
+      "Click swatch to apply",
+    );
+    bridge.destroy();
+  });
+});
+
+describe("search keyboard quick-apply", () => {
+  it("Enter applies the first matching swatch and prevents default", () => {
+    const store = new FakeStore(makeSnapshot());
+    const dom = buildPickrDom({ simulator: true });
+    const bridge = makeBridge(store);
+    bridge.attach();
+    const tray = openTray(dom);
+    const search = tray.querySelector(".mcp-search") as HTMLInputElement;
+
+    const event = new KeyboardEvent("keydown", {
+      key: "Enter",
+      bubbles: true,
+      cancelable: true,
+    });
+    search.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(dom.result.value).toBe("#112233");
+    expect(dom.saveClicks()).toBe(1);
+    bridge.destroy();
+  });
+
+  it("Enter with no matching swatch does nothing", () => {
+    const store = new FakeStore(makeSnapshot());
+    const dom = buildPickrDom({ simulator: true });
+    const bridge = makeBridge(store);
+    bridge.attach();
+    const tray = openTray(dom);
+    const search = tray.querySelector(".mcp-search") as HTMLInputElement;
+    search.value = "no-such-color";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(swatches(tray)).toHaveLength(0);
+
+    const event = new KeyboardEvent("keydown", {
+      key: "Enter",
+      bubbles: true,
+      cancelable: true,
+    });
+    search.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(dom.saveClicks()).toBe(0);
+    bridge.destroy();
+  });
+
+  it("Escape with text clears search, re-renders, and prevents default", () => {
+    const store = new FakeStore(makeSnapshot());
+    const dom = buildPickrDom({ simulator: true });
+    const bridge = makeBridge(store);
+    bridge.attach();
+    const tray = openTray(dom);
+    const search = tray.querySelector(".mcp-search") as HTMLInputElement;
+    search.value = "sand";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(swatches(tray)).toHaveLength(1);
+
+    const event = new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      cancelable: true,
+    });
+    search.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(search.value).toBe("");
+    expect(swatches(tray)).toHaveLength(4);
+    bridge.destroy();
+  });
+
+  it("Escape with empty search does not prevent default", () => {
+    const store = new FakeStore(makeSnapshot());
+    const dom = buildPickrDom({ simulator: true });
+    const bridge = makeBridge(store);
+    bridge.attach();
+    const tray = openTray(dom);
+    const search = tray.querySelector(".mcp-search") as HTMLInputElement;
+    expect(search.value).toBe("");
+
+    const event = new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      cancelable: true,
+    });
+    search.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    bridge.destroy();
+  });
+});
+
+describe("swatch context menu", () => {
+  it("opens a Menu with copy-hex and copy-CSS-variable items", async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const store = new FakeStore(makeSnapshot());
+    const dom = buildPickrDom({ simulator: true });
+    const bridge = makeBridge(store);
+    bridge.attach();
+    const tray = openTray(dom);
+    const first = swatches(tray)[0];
+
+    let captured: {
+      items: Array<{ title: string; _fn?: () => unknown }>;
+    } | null = null;
+    const proto = Menu.prototype as unknown as {
+      showAtMouseEvent: (ev: MouseEvent) => void;
+    };
+    const original = proto.showAtMouseEvent;
+    proto.showAtMouseEvent = function (this: unknown) {
+      captured = this as typeof captured;
+    };
+    try {
+      const event = new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+      });
+      first.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+      expect(captured).not.toBeNull();
+      const menu = captured as unknown as {
+        items: Array<{ title: string; _fn?: () => unknown }>;
+      };
+      expect(menu.items).toHaveLength(2);
+      expect(menu.items[0].title).toBe("Copy hex (#112233)");
+      expect(menu.items[1].title).toBe(
+        "Copy CSS variable (var(--palette-coastal-harbor-ink))",
+      );
+
+      await menu.items[0]._fn?.();
+      expect(writeText).toHaveBeenCalledWith("#112233");
+      expect(noticeMessages()).toContain("Copied #112233");
+
+      await menu.items[1]._fn?.();
+      expect(writeText).toHaveBeenCalledWith(
+        "var(--palette-coastal-harbor-ink)",
+      );
+      expect(noticeMessages()).toContain(
+        "Copied var(--palette-coastal-harbor-ink)",
+      );
+    } finally {
+      proto.showAtMouseEvent = original;
+      bridge.destroy();
+    }
+  });
+
+  it("contextmenu away from a swatch does nothing", () => {
+    const store = new FakeStore(makeSnapshot());
+    const dom = buildPickrDom({ simulator: true });
+    const bridge = makeBridge(store);
+    bridge.attach();
+    const tray = openTray(dom);
+
+    let captured: unknown = null;
+    const proto = Menu.prototype as unknown as {
+      showAtMouseEvent: (ev: MouseEvent) => void;
+    };
+    const original = proto.showAtMouseEvent;
+    proto.showAtMouseEvent = function (this: unknown) {
+      captured = this;
+    };
+    try {
+      const grid = tray.querySelector(".mcp-swatch-grid") as HTMLElement;
+      const event = new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+      });
+      grid.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+      expect(captured).toBeNull();
+    } finally {
+      proto.showAtMouseEvent = original;
+      bridge.destroy();
+    }
   });
 });

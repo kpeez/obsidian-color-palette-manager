@@ -60,6 +60,20 @@ export async function copyColorChoice(
   }
 }
 
+export interface EditorInserter {
+  replaceSelection(text: string): void;
+}
+
+export function insertColorChoice(
+  editor: EditorInserter,
+  choice: ColorChoice,
+  mode: CopyMode = "hex",
+): void {
+  editor.replaceSelection(
+    mode === "var" ? `var(${choice.cssVar})` : choice.color.hex,
+  );
+}
+
 export class ColorPickerModal extends FuzzySuggestModal<ColorChoice> {
   private readonly store: PaletteStoreLike;
   private readonly mode: CopyMode;

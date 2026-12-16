@@ -6,11 +6,47 @@ import { PaletteStore } from "./store";
 import type { StorageAdapter } from "./store";
 import { StyleSettingsBridge } from "./style-settings-bridge";
 import { registerPaletteView } from "./palette-view";
-import { ColorPickerModal } from "./color-modal";
+import { ColorPickerModal, insertColorChoice } from "./color-modal";
 import { PaletteSettingsTab } from "./settings-tab";
+import {
+  ExportPaletteModal,
+  ImportPaletteModal,
+} from "./import-export-modals";
+import {
+  InlineChipsManager,
+  createInlineChipsPostProcessor,
+} from "./inline-chips";
+
+export interface PluginSettings {
+  inlineChips: boolean;
+}
+
+export const DEFAULT_SETTINGS: PluginSettings = { inlineChips: true };
 
 export default class ManageColorPalettesPlugin extends Plugin {
   store!: PaletteStore;
+  settings: PluginSettings = { ...DEFAULT_SETTINGS };
+  private inlineChipsManager: InlineChipsManager | null = null;
+
+  async persistSettings(): Promise<void> {
+    await this.saveData(this.settings);
+  }
+
+  onInlineChipsChange(_enabled: boolean): void {
+    this.refreshEditors();
+  }
+
+  private refreshEditors(): void {
+    if (!this.inlineChipsManager) return;
+    try {
+      this.app.workspace.iterateAllLeaves((leaf) => {
+        const cm = (leaf.view as any)?.editor?.cm;
+        if (cm) this.inlineChipsManager!.refresh(cm);
+      });
+    } catch {
+      // No active editors (e.g. during tests or shutdown).
+    }
+  }
   private bridge: StyleSettingsBridge | null = null;
   private styleEl: HTMLStyleElement | null = null;
   private lastCssText = "";
@@ -26,6 +62,10 @@ export default class ManageColorPalettesPlugin extends Plugin {
   };
 
   async onload(): Promise<void> {
+    const saved = (await this.loadData()) as Partial<PluginSettings> | null;
+    if (saved && typeof saved.inlineChips === "boolean") {
+      this.settings.inlineChips = saved.inlineChips;
+    }
     const vaultAdapter = this.app.vault.adapter;
     const adapter: StorageAdapter = {
       exists: (path) => vaultAdapter.exists(path),
@@ -45,7 +85,7 @@ export default class ManageColorPalettesPlugin extends Plugin {
     document.head.appendChild(this.styleEl);
 
     this.unsubscribe = this.store.subscribe((state) => {
-      this.applyCss(state.snapshot);
+      if (this.applyCss(state.snapshot)) this.refreshEditors();
     });
 
     this.bridge = new StyleSettingsBridge(this.store);
@@ -64,6 +104,17 @@ export default class ManageColorPalettesPlugin extends Plugin {
     );
 
     registerPaletteView(this, this.store);
+
+    const isChipsEnabled = () => this.settings.inlineChips;
+    this.inlineChipsManager = new InlineChipsManager(
+      this.store,
+      isChipsEnabled,
+    );
+    this.registerMarkdownPostProcessor(
+      createInlineChipsPostProcessor(this.store, isChipsEnabled),
+    );
+    this.registerEditorExtension(this.inlineChipsManager.extension);
+
     this.addSettingTab(new PaletteSettingsTab(this.app, this, this.store));
 
     this.addCommand({
@@ -78,6 +129,38 @@ export default class ManageColorPalettesPlugin extends Plugin {
       name: "Copy named color (CSS variable)",
       callback: () => {
         new ColorPickerModal(this.app, this.store, "var").open();
+      },
+    });
+    this.addCommand({
+      id: "insert-color-hex",
+      name: "Insert named color (hex)",
+      editorCallback: (editor) => {
+        new ColorPickerModal(this.app, this.store, "hex", {
+          onChoose: (choice) => insertColorChoice(editor, choice, "hex"),
+        }).open();
+      },
+    });
+    this.addCommand({
+      id: "insert-color-var",
+      name: "Insert named color (CSS variable)",
+      editorCallback: (editor) => {
+        new ColorPickerModal(this.app, this.store, "var", {
+          onChoose: (choice) => insertColorChoice(editor, choice, "var"),
+        }).open();
+      },
+    });
+    this.addCommand({
+      id: "import-palette",
+      name: "Import color palette…",
+      callback: () => {
+        new ImportPaletteModal(this.app, this.store).open();
+      },
+    });
+    this.addCommand({
+      id: "export-palettes",
+      name: "Export color palettes…",
+      callback: () => {
+        new ExportPaletteModal(this.app, this.store).open();
       },
     });
     this.addCommand({
@@ -173,14 +256,15 @@ export default class ManageColorPalettesPlugin extends Plugin {
     };
   }
 
-  private applyCss(snapshot: PaletteSnapshot): void {
+  private applyCss(snapshot: PaletteSnapshot): boolean {
     const css = compileCssVars(snapshot);
-    if (css === this.lastCssText) return;
+    if (css === this.lastCssText) return false;
     this.lastCssText = css;
     if (this.styleEl) {
       this.styleEl.textContent = css;
     }
     this.app.workspace.trigger("css-change");
+    return true;
   }
 
   onunload(): void {
