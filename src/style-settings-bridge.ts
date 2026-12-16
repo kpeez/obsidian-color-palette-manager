@@ -1,0 +1,617 @@
+import { Notice } from "obsidian";
+import type { PaletteSnapshot } from "./palettes";
+
+export interface SnapshotSource {
+  snapshot: PaletteSnapshot;
+  subscribe(
+    fn: (state: { kind: string; snapshot: PaletteSnapshot }) => void,
+  ): () => void;
+}
+
+const APPLY_FAILURE = "Could not apply swatch to Style Settings picker.";
+const HOVER_HINT = "Click swatch to apply";
+
+function clampAlpha(alpha: number): number {
+  if (!Number.isFinite(alpha)) return 1;
+  if (alpha < 0) return 0;
+  if (alpha > 1) return 1;
+  return alpha;
+}
+
+function parseAlphaToken(token: string): number {
+  const trimmed = token.trim();
+  if (!trimmed) return 1;
+  if (trimmed.endsWith("%")) {
+    const pct = Number.parseFloat(trimmed.slice(0, -1));
+    return Number.isFinite(pct) ? clampAlpha(pct / 100) : 1;
+  }
+  const value = Number.parseFloat(trimmed);
+  return Number.isFinite(value) ? clampAlpha(value) : 1;
+}
+
+/** Extract the `--pcr-color` declaration value from a style text, if present. */
+function pcrColorValue(styleText: string): string | null {
+  const idx = styleText.indexOf("--pcr-color");
+  if (idx < 0) return null;
+  const colon = styleText.indexOf(":", idx);
+  if (colon < 0) return null;
+  const rest = styleText.slice(colon + 1);
+  const semi = rest.indexOf(";");
+  return (semi >= 0 ? rest.slice(0, semi) : rest).trim();
+}
+
+export function parsePcrAlpha(
+  styleText: string | null | undefined,
+): number {
+  if (!styleText || !styleText.trim()) return 1;
+  const declared = pcrColorValue(styleText);
+  const value = declared ?? styleText;
+  const match = value.match(/rgba?\(([^)]*)\)/i);
+  if (!match) return 1;
+  const inner = match[1].trim();
+  if (!inner) return 1;
+  const slashParts = inner.split("/");
+  if (slashParts.length > 1) {
+    return parseAlphaToken(slashParts.slice(1).join("/"));
+  }
+  if (inner.includes(",")) {
+    const tokens = inner.split(",").map((t) => t.trim());
+    if (tokens.length >= 4) return parseAlphaToken(tokens[3]);
+    return 1;
+  }
+  const tokens = inner.split(/\s+/).filter(Boolean);
+  if (tokens.length >= 4) return parseAlphaToken(tokens[3]);
+  return 1;
+}
+
+export function computeTargetHex(
+  swatchHex: string,
+  alpha: number,
+  opacityEnabled: boolean,
+): string {
+  let hex = (swatchHex ?? "").trim();
+  if (hex.startsWith("#")) hex = hex.slice(1);
+  if (/^[0-9a-fA-F]{3}$/.test(hex)) {
+    hex = hex
+      .split("")
+      .map((c) => c + c)
+      .join("");
+  } else if (/^[0-9a-fA-F]{8}$/.test(hex)) {
+    hex = hex.slice(0, 6);
+  }
+  const base = `#${hex.toUpperCase()}`;
+  const a = clampAlpha(alpha);
+  if (opacityEnabled && a < 1) {
+    const suffix = Math.round(a * 255)
+      .toString(16)
+      .padStart(2, "0")
+      .toUpperCase();
+    return `${base}${suffix}`;
+  }
+  return base;
+}
+
+function parseChannelToken(token: string): number | null {
+  const trimmed = token.trim();
+  if (!trimmed) return null;
+  let value: number;
+  if (trimmed.endsWith("%")) {
+    const pct = Number.parseFloat(trimmed.slice(0, -1));
+    if (!Number.isFinite(pct)) return null;
+    value = Math.round((pct / 100) * 255);
+  } else {
+    const num = Number.parseFloat(trimmed);
+    if (!Number.isFinite(num)) return null;
+    value = Math.round(num);
+  }
+  if (value < 0) return 0;
+  if (value > 255) return 255;
+  return value;
+}
+
+export function parseRgbChannels(
+  css: string | null | undefined,
+): [number, number, number] | null {
+  if (!css || !css.trim()) return null;
+  const fnMatch = css.match(/rgba?\(([^)]*)\)/i);
+  if (fnMatch) {
+    const inner = fnMatch[1].split("/")[0].trim();
+    const tokens = inner.includes(",")
+      ? inner.split(",").map((t) => t.trim())
+      : inner.split(/\s+/).filter(Boolean);
+    if (tokens.length < 3) return null;
+    const channels = tokens
+      .slice(0, 3)
+      .map(parseChannelToken);
+    if (channels.some((c) => c === null)) return null;
+    return channels as [number, number, number];
+  }
+  const hexMatch = css.match(/#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-fA-F])/);
+  if (hexMatch) {
+    try {
+      return hexToRgb(`#${hexMatch[1]}`);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+export function hexToRgb(hex: string): [number, number, number] {
+  let value = (hex ?? "").trim();
+  if (value.startsWith("#")) value = value.slice(1);
+  if (/^[0-9a-fA-F]{3}$/.test(value)) {
+    value = value
+      .split("")
+      .map((c) => c + c)
+      .join("");
+  }
+  if (!/^[0-9a-fA-F]{6}$/.test(value)) {
+    throw new Error(`Invalid hex color "${hex}": expected #RGB or #RRGGBB`);
+  }
+  return [
+    Number.parseInt(value.slice(0, 2), 16),
+    Number.parseInt(value.slice(2, 4), 16),
+    Number.parseInt(value.slice(4, 6), 16),
+  ];
+}
+
+export function rgbMatches(
+  actualCss: string | null | undefined,
+  expectedHex: string,
+  tolerance = 1,
+): boolean {
+  const actual = parseRgbChannels(actualCss);
+  if (!actual) return false;
+  let expected: [number, number, number];
+  try {
+    expected = hexToRgb(expectedHex);
+  } catch {
+    return false;
+  }
+  return actual.every(
+    (channel, i) => Math.abs(channel - expected[i]) <= tolerance,
+  );
+}
+
+function computedStyleOf(el: Element): CSSStyleDeclaration | null {
+  try {
+    const view = el.ownerDocument?.defaultView;
+    if (view && typeof view.getComputedStyle === "function") {
+      return view.getComputedStyle(el);
+    }
+    if (typeof globalThis.getComputedStyle === "function") {
+      return globalThis.getComputedStyle(el);
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function isOpacityEnabled(
+  opacityEl: Element | null,
+  getStyle?: (el: Element) => { display: string },
+): boolean {
+  if (!opacityEl) return false;
+  try {
+    if (typeof opacityEl.hasAttribute === "function" && opacityEl.hasAttribute("hidden")) {
+      return false;
+    }
+  } catch {
+    // ignore
+  }
+  try {
+    if ((opacityEl as HTMLElement).hidden === true) return false;
+  } catch {
+    // ignore
+  }
+  let display: string | undefined;
+  if (getStyle) {
+    try {
+      display = getStyle(opacityEl)?.display;
+    } catch {
+      return true;
+    }
+  } else {
+    display = computedStyleOf(opacityEl)?.display;
+  }
+  return display !== "none";
+}
+
+function defaultNotice(message: string): void {
+  new Notice(message);
+}
+
+export function applySwatch(
+  appEl: Element,
+  swatchHex: string,
+  opts?: { notice?: (msg: string) => void },
+): boolean {
+  const notice = opts?.notice ?? defaultNotice;
+  const fail = (): boolean => {
+    notice(APPLY_FAILURE);
+    return false;
+  };
+  if (!appEl || typeof appEl.querySelector !== "function") return fail();
+
+  const currentColor = appEl.querySelector(".pcr-current-color");
+  const opacityEl = appEl.querySelector(".pcr-color-opacity");
+  const result = appEl.querySelector(".pcr-result") as unknown as
+    | HTMLInputElement
+    | null;
+  const save = appEl.querySelector(".pcr-save") as unknown as
+    | HTMLElement
+    | null;
+  if (!currentColor || !result || !save) return fail();
+
+  const styleDecl = (currentColor as HTMLElement).style as
+    | CSSStyleDeclaration
+    | undefined;
+  let inlineValue = "";
+  try {
+    inlineValue = styleDecl?.getPropertyValue("--pcr-color") ?? "";
+  } catch {
+    inlineValue = "";
+  }
+  let styleAttr = "";
+  try {
+    styleAttr = currentColor.getAttribute?.("style") ?? "";
+  } catch {
+    styleAttr = "";
+  }
+
+  let alpha = 1;
+  for (const candidate of [inlineValue, styleAttr]) {
+    if (!candidate) continue;
+    const parsed = parsePcrAlpha(candidate);
+    if (parsed < 1) {
+      alpha = parsed;
+      break;
+    }
+  }
+
+  const opacityEnabled = isOpacityEnabled(opacityEl);
+  const target = computeTargetHex(swatchHex, alpha, opacityEnabled);
+  result.value = target;
+  result.dispatchEvent(new Event("input", { bubbles: true }));
+
+  // Verify after the input event (the picker may have updated its color):
+  // prefer the --pcr-color custom property from the inline style, then the
+  // style attribute, then backgroundColor (inline, then computed).
+  let verifyInline = "";
+  try {
+    verifyInline = styleDecl?.getPropertyValue("--pcr-color") ?? "";
+  } catch {
+    verifyInline = "";
+  }
+  let verifyAttr = "";
+  try {
+    verifyAttr = currentColor.getAttribute?.("style") ?? "";
+  } catch {
+    verifyAttr = "";
+  }
+  const candidates: string[] = [];
+  if (verifyInline.trim()) candidates.push(verifyInline);
+  const declaredInAttr = verifyAttr ? pcrColorValue(verifyAttr) : null;
+  if (declaredInAttr) candidates.push(declaredInAttr);
+  try {
+    const bg = styleDecl?.backgroundColor ?? "";
+    if (bg.trim()) candidates.push(bg);
+  } catch {
+    // ignore
+  }
+  if (candidates.length === 0 || parseRgbChannels(candidates[0]) === null) {
+    try {
+      const computedBg = computedStyleOf(currentColor)?.backgroundColor ?? "";
+      if (computedBg.trim()) candidates.push(computedBg);
+    } catch {
+      // ignore
+    }
+  }
+  const verifyCss =
+    candidates.find((c) => parseRgbChannels(c) !== null) ??
+    candidates[0] ??
+    null;
+  if (!rgbMatches(verifyCss, swatchHex)) return fail();
+
+  if (typeof save.click === "function") {
+    save.click();
+  } else {
+    save.dispatchEvent(new Event("click", { bubbles: true }));
+  }
+  return true;
+}
+
+function defaultSchedule(cb: () => void): void {
+  const raf = (globalThis as { requestAnimationFrame?: unknown })
+    .requestAnimationFrame;
+  if (typeof raf === "function") {
+    (raf as (cb: () => void) => void)(cb);
+    return;
+  }
+  setTimeout(cb, 0);
+}
+
+export class StyleSettingsBridge {
+  private readonly store: SnapshotSource;
+  private readonly doc: Document;
+  private readonly scheduleFn: (cb: () => void) => void;
+  private attached = false;
+  private unsubscribe: (() => void) | null = null;
+  private trayEl: HTMLDivElement | null = null;
+  private selectEl: HTMLSelectElement | null = null;
+  private searchEl: HTMLInputElement | null = null;
+  private hoverLabelEl: HTMLDivElement | null = null;
+  private gridEl: HTMLDivElement | null = null;
+  private selectedPaletteId = "";
+  private searchText = "";
+
+  constructor(
+    store: SnapshotSource,
+    opts?: {
+      document?: Document;
+      schedule?: (cb: () => void) => void;
+    },
+  ) {
+    this.store = store;
+    this.doc = opts?.document ?? globalThis.document;
+    this.scheduleFn = opts?.schedule ?? defaultSchedule;
+  }
+
+  private readonly onDocumentClick = (event: Event): void => {
+    const target = event.target as unknown as Element | null;
+    if (!target || typeof target.closest !== "function") return;
+    const button = target.closest(".pcr-button");
+    if (!button) return;
+    if (!button.closest(".style-settings-container")) return;
+    this.scheduleFn(() => {
+      if (!this.attached) return;
+      const app = this.doc.querySelector(".pcr-app.visible");
+      if (!app) return;
+      const tray = this.ensureTray();
+      const interaction = app.querySelector(".pcr-interaction");
+      if (interaction) {
+        app.insertBefore(tray, interaction);
+      } else {
+        app.appendChild(tray);
+      }
+      this.renderTray();
+      app.dispatchEvent(new Event("scroll"));
+    });
+  };
+
+  private readonly onTrayWheel = (event: WheelEvent): void => {
+    event.stopPropagation();
+  };
+
+  private readonly onSelectChange = (): void => {
+    this.selectedPaletteId = this.selectEl?.value ?? "";
+    this.renderGrid();
+  };
+
+  private readonly onSearchInput = (): void => {
+    this.searchText = this.searchEl?.value ?? "";
+    this.renderGrid();
+  };
+
+  attach(): void {
+    if (this.attached) return;
+    this.attached = true;
+    try {
+      this.doc.addEventListener("click", this.onDocumentClick);
+    } catch {
+      // no document available
+    }
+    try {
+      this.unsubscribe =
+        this.store.subscribe(() => {
+          if (!this.attached) return;
+          this.renderTray();
+        }) ?? null;
+    } catch {
+      this.unsubscribe = null;
+    }
+  }
+
+  destroy(): void {
+    try {
+      this.doc?.removeEventListener("click", this.onDocumentClick);
+    } catch {
+      // ignore
+    }
+    const unsubscribe = this.unsubscribe;
+    this.unsubscribe = null;
+    if (unsubscribe) {
+      try {
+        unsubscribe();
+      } catch {
+        // ignore
+      }
+    }
+    if (this.trayEl) {
+      try {
+        this.trayEl.removeEventListener("wheel", this.onTrayWheel);
+      } catch {
+        // ignore
+      }
+      try {
+        this.trayEl.remove();
+      } catch {
+        try {
+          this.trayEl.parentNode?.removeChild(this.trayEl);
+        } catch {
+          // ignore
+        }
+      }
+    }
+    if (this.selectEl) {
+      try {
+        this.selectEl.removeEventListener("change", this.onSelectChange);
+      } catch {
+        // ignore
+      }
+    }
+    if (this.searchEl) {
+      try {
+        this.searchEl.removeEventListener("input", this.onSearchInput);
+      } catch {
+        // ignore
+      }
+    }
+    this.trayEl = null;
+    this.selectEl = null;
+    this.searchEl = null;
+    this.hoverLabelEl = null;
+    this.gridEl = null;
+    this.attached = false;
+  }
+
+  private ensureTray(): HTMLDivElement {
+    if (this.trayEl) return this.trayEl;
+    const doc = this.doc;
+
+    const tray = doc.createElement("div");
+    tray.className = "mcp-pickr-tray";
+
+    const header = doc.createElement("div");
+    header.className = "mcp-tray-header";
+
+    const select = doc.createElement("select");
+    select.className = "mcp-palette-select";
+
+    const search = doc.createElement("input");
+    search.className = "mcp-search";
+    search.type = "text";
+    search.placeholder = "Filter...";
+    // Never autofocus the search input.
+
+    header.appendChild(select);
+    header.appendChild(search);
+
+    const hoverLabel = doc.createElement("div");
+    hoverLabel.className = "mcp-hover-label";
+    hoverLabel.textContent = HOVER_HINT;
+
+    const grid = doc.createElement("div");
+    grid.className = "mcp-swatch-grid";
+
+    tray.appendChild(header);
+    tray.appendChild(hoverLabel);
+    tray.appendChild(grid);
+
+    tray.addEventListener("wheel", this.onTrayWheel, { passive: true });
+    select.addEventListener("change", this.onSelectChange);
+    search.addEventListener("input", this.onSearchInput);
+
+    this.trayEl = tray;
+    this.selectEl = select;
+    this.searchEl = search;
+    this.hoverLabelEl = hoverLabel;
+    this.gridEl = grid;
+    return tray;
+  }
+
+  renderTray(): void {
+    this.ensureTray();
+    if (this.selectEl) this.selectedPaletteId = this.selectEl.value;
+    if (this.searchEl) this.searchText = this.searchEl.value;
+    this.rebuildPaletteOptions();
+    this.renderGrid();
+  }
+
+  private rebuildPaletteOptions(): void {
+    const select = this.selectEl;
+    if (!select) return;
+    const palettes = this.store.snapshot?.palettes ?? [];
+    const wanted = palettes.some((p) => p.id === this.selectedPaletteId)
+      ? this.selectedPaletteId
+      : "";
+    while (select.firstChild) select.removeChild(select.firstChild);
+    const allOption = this.doc.createElement("option");
+    allOption.value = "";
+    allOption.textContent = "All palettes";
+    select.appendChild(allOption);
+    for (const palette of palettes) {
+      const option = this.doc.createElement("option");
+      option.value = palette.id;
+      option.textContent = palette.name || palette.id;
+      select.appendChild(option);
+    }
+    select.value = wanted;
+    this.selectedPaletteId = wanted;
+  }
+
+  private renderGrid(): void {
+    const grid = this.gridEl;
+    const hoverLabel = this.hoverLabelEl;
+    if (!grid || !hoverLabel) return;
+    // Keep DOM values as the source of truth without recreating controls.
+    if (this.selectEl) this.selectedPaletteId = this.selectEl.value;
+    if (this.searchEl) this.searchText = this.searchEl.value;
+    hoverLabel.textContent = HOVER_HINT;
+
+    while (grid.firstChild) grid.removeChild(grid.firstChild);
+
+    const palettes = this.store.snapshot?.palettes ?? [];
+    const query = this.searchText.trim().toLowerCase();
+    const doc = this.doc;
+
+    for (const palette of palettes) {
+      if (
+        this.selectedPaletteId &&
+        palette.id !== this.selectedPaletteId
+      ) {
+        continue;
+      }
+      for (const color of palette.colors ?? []) {
+        if (query) {
+          const haystacks = [
+            color.name,
+            color.hex,
+            palette.name,
+            palette.id,
+          ];
+          const matched = haystacks.some((h) =>
+            (h ?? "").toLowerCase().includes(query),
+          );
+          if (!matched) continue;
+        }
+        const swatch = doc.createElement("button");
+        swatch.type = "button";
+        swatch.className = "mcp-swatch";
+        swatch.style.setProperty("--mcp-swatch", color.hex);
+        swatch.title = `${color.name} · ${color.hex}`;
+        swatch.setAttribute("aria-label", `${color.name} ${color.hex}`);
+        swatch.dataset.paletteId = palette.id;
+        swatch.dataset.colorId = color.id;
+
+        const label = `${color.name} · ${color.hex}`;
+        swatch.addEventListener("mouseenter", () => {
+          if (this.hoverLabelEl) this.hoverLabelEl.textContent = label;
+        });
+        swatch.addEventListener("focus", () => {
+          if (this.hoverLabelEl) this.hoverLabelEl.textContent = label;
+        });
+        swatch.addEventListener("mouseleave", () => {
+          if (this.hoverLabelEl) this.hoverLabelEl.textContent = HOVER_HINT;
+        });
+        swatch.addEventListener("blur", () => {
+          if (this.hoverLabelEl) this.hoverLabelEl.textContent = HOVER_HINT;
+        });
+        swatch.addEventListener("click", () => {
+          const appEl =
+            (swatch.closest(".pcr-app") as Element | null) ??
+            this.doc.querySelector(".pcr-app.visible");
+          if (!appEl) {
+            defaultNotice(APPLY_FAILURE);
+            return;
+          }
+          applySwatch(appEl, color.hex);
+        });
+
+        grid.appendChild(swatch);
+      }
+    }
+  }
+}
