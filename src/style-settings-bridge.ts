@@ -273,8 +273,9 @@ export function applySwatch(
 
   const opacityEnabled = isOpacityEnabled(opacityEl);
   const target = computeTargetHex(swatchHex, alpha, opacityEnabled);
+  const EventCtor = appEl.ownerDocument?.defaultView?.Event ?? Event;
   result.value = target;
-  result.dispatchEvent(new Event("input", { bubbles: true }));
+  result.dispatchEvent(new EventCtor("input", { bubbles: true }));
 
   // Verify after the input event (the picker may have updated its color):
   // prefer the --pcr-color custom property from the inline style, then the
@@ -318,7 +319,7 @@ export function applySwatch(
   if (typeof save.click === "function") {
     save.click();
   } else {
-    save.dispatchEvent(new Event("click", { bubbles: true }));
+    save.dispatchEvent(new EventCtor("click", { bubbles: true }));
   }
   return true;
 }
@@ -349,17 +350,27 @@ export function resolvePickrApp(doc: Document, button: Element): Element | null 
   );
 }
 
+interface TrayNodes {
+  trayEl: HTMLDivElement;
+  selectEl: HTMLSelectElement;
+  searchEl: HTMLInputElement;
+  hoverLabelEl: HTMLDivElement;
+  gridEl: HTMLDivElement;
+  onSelectChange: () => void;
+  onSearchInput: () => void;
+  onGridHover: (event: Event) => void;
+  onGridLeave: (event: Event) => void;
+  onGridClick: (event: Event) => void;
+}
+
 export class StyleSettingsBridge {
   private readonly store: SnapshotSource;
-  private readonly doc: Document;
-  private readonly scheduleFn: (cb: () => void) => void;
+  private readonly defaultDoc: Document;
+  private readonly scheduleFn: (cb: () => void, doc?: Document) => void;
   private attached = false;
   private unsubscribe: (() => void) | null = null;
-  private trayEl: HTMLDivElement | null = null;
-  private selectEl: HTMLSelectElement | null = null;
-  private searchEl: HTMLInputElement | null = null;
-  private hoverLabelEl: HTMLDivElement | null = null;
-  private gridEl: HTMLDivElement | null = null;
+  private readonly docs = new Set<Document>();
+  private readonly trays = new Map<Document, TrayNodes>();
   private selectedPaletteId = "";
   private searchText = "";
 
@@ -371,8 +382,17 @@ export class StyleSettingsBridge {
     },
   ) {
     this.store = store;
-    this.doc = opts?.document ?? globalThis.document;
-    this.scheduleFn = opts?.schedule ?? defaultSchedule;
+    this.defaultDoc = opts?.document ?? globalThis.document;
+    this.scheduleFn = opts?.schedule
+      ? (cb) => opts.schedule!(cb)
+      : (cb, doc) => {
+          const raf = doc?.defaultView?.requestAnimationFrame;
+          if (typeof raf === "function") {
+            raf.call(doc!.defaultView, cb);
+            return;
+          }
+          defaultSchedule(cb);
+        };
   }
 
   private readonly onDocumentClick = (event: Event): void => {
@@ -381,97 +401,71 @@ export class StyleSettingsBridge {
     const button = target.closest(".pcr-button");
     if (!button) return;
     if (!button.closest(".style-settings-container")) return;
+    const doc = button.ownerDocument ?? this.defaultDoc;
     this.scheduleFn(() => {
-      if (!this.attached) return;
-      const app = resolvePickrApp(this.doc, button);
+      if (!this.attached || !this.docs.has(doc)) return;
+      const app = resolvePickrApp(doc, button);
       if (!app) return;
-      const tray = this.ensureTray();
+      const nodes = this.ensureTray(doc);
       const interaction = app.querySelector(".pcr-interaction");
       if (interaction) {
-        app.insertBefore(tray, interaction);
+        app.insertBefore(nodes.trayEl, interaction);
       } else {
-        app.appendChild(tray);
+        app.appendChild(nodes.trayEl);
       }
-      this.renderTray();
-      app.dispatchEvent(new Event("scroll", { bubbles: true }));
-    });
+      this.renderTrayFor(doc, nodes);
+      const EventCtor = doc.defaultView?.Event ?? Event;
+      app.dispatchEvent(new EventCtor("scroll", { bubbles: true }));
+    }, doc);
   };
 
   private readonly onTrayWheel = (event: WheelEvent): void => {
     event.stopPropagation();
   };
 
-  private readonly onSelectChange = (): void => {
-    this.selectedPaletteId = this.selectEl?.value ?? "";
-    this.renderGrid();
-  };
-
-  private readonly onSearchInput = (): void => {
-    this.searchText = this.searchEl?.value ?? "";
-    this.renderGrid();
-  };
-
-  private readonly onGridHover = (event: Event): void => {
-    const target = event.target as Element | null;
-    const swatch = target?.closest?.("button.mcp-swatch") as HTMLElement | null;
-    if (swatch && this.hoverLabelEl) {
-      this.hoverLabelEl.textContent = swatch.dataset.label ?? HOVER_HINT;
-    }
-  };
-
-  private readonly onGridLeave = (event: Event): void => {
-    const target = event.target as Element | null;
-    if (target?.closest?.("button.mcp-swatch") && this.hoverLabelEl) {
-      this.hoverLabelEl.textContent = HOVER_HINT;
-    }
-  };
-
-  private readonly onGridClick = (event: Event): void => {
-    const target = event.target as Element | null;
-    const swatch = target?.closest?.("button.mcp-swatch") as HTMLElement | null;
-    const hex = swatch?.dataset.hex;
-    if (!swatch || !hex) return;
-    const appEl =
-      (swatch.closest(".pcr-app") as Element | null) ??
-      this.doc.querySelector(".pcr-app.visible");
-    if (!appEl) {
-      defaultNotice(APPLY_FAILURE);
-      return;
-    }
-    applySwatch(appEl, hex);
-  };
-
   attach(): void {
     if (this.attached) return;
     this.attached = true;
-    try {
-      this.doc.addEventListener("click", this.onDocumentClick);
-    } catch {
-      // no document available
-    }
+    this.attachDocument(this.defaultDoc);
     try {
       this.unsubscribe =
         this.store.subscribe(() => {
           if (!this.attached) return;
-          this.renderTray();
+          this.renderAllTrays();
         }) ?? null;
     } catch {
       this.unsubscribe = null;
       this.attached = false;
-      try {
-        this.doc.removeEventListener("click", this.onDocumentClick);
-      } catch {
-        // ignore
-      }
+      this.detachDocument(this.defaultDoc);
+    }
+  }
+
+  attachDocument(doc: Document | null | undefined): void {
+    if (!doc || this.docs.has(doc)) return;
+    this.docs.add(doc);
+    try {
+      doc.addEventListener("click", this.onDocumentClick);
+    } catch {
+      // no document available
+    }
+  }
+
+  detachDocument(doc: Document | null | undefined): void {
+    if (!doc) return;
+    this.docs.delete(doc);
+    try {
+      doc.removeEventListener("click", this.onDocumentClick);
+    } catch {
+      // ignore
+    }
+    const nodes = this.trays.get(doc);
+    if (nodes) {
+      this.teardownTray(nodes);
+      this.trays.delete(doc);
     }
   }
 
   destroy(): void {
-    try {
-      this.doc?.removeEventListener("click", this.onDocumentClick);
-    } catch {
-      // ignore
-    }
     const unsubscribe = this.unsubscribe;
     this.unsubscribe = null;
     if (unsubscribe) {
@@ -481,60 +475,57 @@ export class StyleSettingsBridge {
         // ignore
       }
     }
-    if (this.trayEl) {
-      try {
-        this.trayEl.removeEventListener("wheel", this.onTrayWheel);
-      } catch {
-        // ignore
-      }
-      try {
-        this.trayEl.remove();
-      } catch {
-        try {
-          this.trayEl.parentNode?.removeChild(this.trayEl);
-        } catch {
-          // ignore
-        }
-      }
+    for (const doc of [...this.docs]) {
+      this.detachDocument(doc);
     }
-    if (this.selectEl) {
-      try {
-        this.selectEl.removeEventListener("change", this.onSelectChange);
-      } catch {
-        // ignore
-      }
+    for (const [doc, nodes] of [...this.trays.entries()]) {
+      this.teardownTray(nodes);
+      this.trays.delete(doc);
     }
-    if (this.searchEl) {
-      try {
-        this.searchEl.removeEventListener("input", this.onSearchInput);
-      } catch {
-        // ignore
-      }
-    }
-    if (this.gridEl) {
-      try {
-        this.gridEl.removeEventListener("mouseover", this.onGridHover);
-        this.gridEl.removeEventListener("mouseenter", this.onGridHover, true);
-        this.gridEl.removeEventListener("focusin", this.onGridHover);
-        this.gridEl.removeEventListener("mouseout", this.onGridLeave);
-        this.gridEl.removeEventListener("mouseleave", this.onGridLeave, true);
-        this.gridEl.removeEventListener("focusout", this.onGridLeave);
-        this.gridEl.removeEventListener("click", this.onGridClick);
-      } catch {
-        // ignore
-      }
-    }
-    this.trayEl = null;
-    this.selectEl = null;
-    this.searchEl = null;
-    this.hoverLabelEl = null;
-    this.gridEl = null;
     this.attached = false;
   }
 
-  private ensureTray(): HTMLDivElement {
-    if (this.trayEl) return this.trayEl;
-    const doc = this.doc;
+  private teardownTray(nodes: TrayNodes): void {
+    try {
+      nodes.trayEl.removeEventListener("wheel", this.onTrayWheel);
+    } catch {
+      // ignore
+    }
+    try {
+      nodes.selectEl.removeEventListener("change", nodes.onSelectChange);
+    } catch {
+      // ignore
+    }
+    try {
+      nodes.searchEl.removeEventListener("input", nodes.onSearchInput);
+    } catch {
+      // ignore
+    }
+    try {
+      nodes.gridEl.removeEventListener("mouseover", nodes.onGridHover);
+      nodes.gridEl.removeEventListener("mouseenter", nodes.onGridHover, true);
+      nodes.gridEl.removeEventListener("focusin", nodes.onGridHover);
+      nodes.gridEl.removeEventListener("mouseout", nodes.onGridLeave);
+      nodes.gridEl.removeEventListener("mouseleave", nodes.onGridLeave, true);
+      nodes.gridEl.removeEventListener("focusout", nodes.onGridLeave);
+      nodes.gridEl.removeEventListener("click", nodes.onGridClick);
+    } catch {
+      // ignore
+    }
+    try {
+      nodes.trayEl.remove();
+    } catch {
+      try {
+        nodes.trayEl.parentNode?.removeChild(nodes.trayEl);
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  private ensureTray(doc: Document): TrayNodes {
+    const existing = this.trays.get(doc);
+    if (existing) return existing;
 
     const tray = doc.createElement("div");
     tray.className = "mcp-pickr-tray";
@@ -565,47 +556,95 @@ export class StyleSettingsBridge {
     tray.appendChild(hoverLabel);
     tray.appendChild(grid);
 
-    tray.addEventListener("wheel", this.onTrayWheel, { passive: true });
-    select.addEventListener("change", this.onSelectChange);
-    search.addEventListener("input", this.onSearchInput);
-    grid.addEventListener("mouseover", this.onGridHover);
-    grid.addEventListener("mouseenter", this.onGridHover, true);
-    grid.addEventListener("focusin", this.onGridHover);
-    grid.addEventListener("mouseout", this.onGridLeave);
-    grid.addEventListener("mouseleave", this.onGridLeave, true);
-    grid.addEventListener("focusout", this.onGridLeave);
-    grid.addEventListener("click", this.onGridClick);
+    const nodes: TrayNodes = {
+      trayEl: tray,
+      selectEl: select,
+      searchEl: search,
+      hoverLabelEl: hoverLabel,
+      gridEl: grid,
+      onSelectChange: () => {
+        this.selectedPaletteId = select.value;
+        this.renderGridFor(doc, nodes);
+      },
+      onSearchInput: () => {
+        this.searchText = search.value;
+        this.renderGridFor(doc, nodes);
+      },
+      onGridHover: (event: Event) => {
+        const target = event.target as Element | null;
+        const swatch = target?.closest?.("button.mcp-swatch") as HTMLElement | null;
+        if (swatch) {
+          hoverLabel.textContent = swatch.dataset.label ?? HOVER_HINT;
+        }
+      },
+      onGridLeave: (event: Event) => {
+        const target = event.target as Element | null;
+        if (target?.closest?.("button.mcp-swatch")) {
+          hoverLabel.textContent = HOVER_HINT;
+        }
+      },
+      onGridClick: (event: Event) => {
+        const target = event.target as Element | null;
+        const swatch = target?.closest?.("button.mcp-swatch") as HTMLElement | null;
+        const hex = swatch?.dataset.hex;
+        if (!swatch || !hex) return;
+        const appEl =
+          (swatch.closest(".pcr-app") as Element | null) ??
+          doc.querySelector(".pcr-app.visible");
+        if (!appEl) {
+          defaultNotice(APPLY_FAILURE);
+          return;
+        }
+        applySwatch(appEl, hex);
+      },
+    };
 
-    this.trayEl = tray;
-    this.selectEl = select;
-    this.searchEl = search;
-    this.hoverLabelEl = hoverLabel;
-    this.gridEl = grid;
-    return tray;
+    tray.addEventListener("wheel", this.onTrayWheel, { passive: true });
+    select.addEventListener("change", nodes.onSelectChange);
+    search.addEventListener("input", nodes.onSearchInput);
+    grid.addEventListener("mouseover", nodes.onGridHover);
+    grid.addEventListener("mouseenter", nodes.onGridHover, true);
+    grid.addEventListener("focusin", nodes.onGridHover);
+    grid.addEventListener("mouseout", nodes.onGridLeave);
+    grid.addEventListener("mouseleave", nodes.onGridLeave, true);
+    grid.addEventListener("focusout", nodes.onGridLeave);
+    grid.addEventListener("click", nodes.onGridClick);
+
+    this.trays.set(doc, nodes);
+    return nodes;
   }
 
   renderTray(): void {
-    this.ensureTray();
-    if (this.selectEl) this.selectedPaletteId = this.selectEl.value;
-    if (this.searchEl) this.searchText = this.searchEl.value;
-    this.rebuildPaletteOptions();
-    this.renderGrid();
+    const nodes = this.ensureTray(this.defaultDoc);
+    this.renderTrayFor(this.defaultDoc, nodes);
   }
 
-  private rebuildPaletteOptions(): void {
-    const select = this.selectEl;
-    if (!select) return;
+  private renderAllTrays(): void {
+    for (const [doc, nodes] of this.trays.entries()) {
+      this.renderTrayFor(doc, nodes);
+    }
+  }
+
+  private renderTrayFor(doc: Document, nodes: TrayNodes): void {
+    this.selectedPaletteId = nodes.selectEl.value || this.selectedPaletteId;
+    this.searchText = nodes.searchEl.value;
+    this.rebuildPaletteOptionsFor(doc, nodes);
+    this.renderGridFor(doc, nodes);
+  }
+
+  private rebuildPaletteOptionsFor(doc: Document, nodes: TrayNodes): void {
+    const select = nodes.selectEl;
     const palettes = this.store.snapshot?.palettes ?? [];
     const wanted = palettes.some((p) => p.id === this.selectedPaletteId)
       ? this.selectedPaletteId
       : "";
     while (select.firstChild) select.removeChild(select.firstChild);
-    const allOption = this.doc.createElement("option");
+    const allOption = doc.createElement("option");
     allOption.value = "";
     allOption.textContent = "All palettes";
     select.appendChild(allOption);
     for (const palette of palettes) {
-      const option = this.doc.createElement("option");
+      const option = doc.createElement("option");
       option.value = palette.id;
       option.textContent = palette.name || palette.id;
       select.appendChild(option);
@@ -614,20 +653,16 @@ export class StyleSettingsBridge {
     this.selectedPaletteId = wanted;
   }
 
-  private renderGrid(): void {
-    const grid = this.gridEl;
-    const hoverLabel = this.hoverLabelEl;
-    if (!grid || !hoverLabel) return;
-    // Keep DOM values as the source of truth without recreating controls.
-    if (this.selectEl) this.selectedPaletteId = this.selectEl.value;
-    if (this.searchEl) this.searchText = this.searchEl.value;
+  private renderGridFor(doc: Document, nodes: TrayNodes): void {
+    const { gridEl: grid, hoverLabelEl: hoverLabel, selectEl, searchEl } = nodes;
+    this.selectedPaletteId = selectEl.value;
+    this.searchText = searchEl.value;
     hoverLabel.textContent = HOVER_HINT;
 
     while (grid.firstChild) grid.removeChild(grid.firstChild);
 
     const palettes = this.store.snapshot?.palettes ?? [];
     const query = this.searchText.trim().toLowerCase();
-    const doc = this.doc;
 
     for (const palette of palettes) {
       if (

@@ -276,11 +276,16 @@
 
 .manage-color-palettes .mcp-view-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill,minmax(120px,1fr));
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
   gap: 8px;
 }
 
 .manage-color-palettes button.mcp-view-swatch {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  width: 100%;
   height: auto;
   white-space: normal;
   box-shadow: none;
@@ -294,8 +299,6 @@
 }
 
 .manage-color-palettes .mcp-view-swatch {
-  display: flex;
-  flex-direction: column;
   border: 1px solid var(--background-modifier-border);
   border-radius: 6px;
   overflow: hidden;
@@ -306,19 +309,26 @@
 .manage-color-palettes .mcp-view-fill {
   height: 48px;
   width: 100%;
-  background: var(--mcp-swatch,#888);
+  flex: 0 0 auto;
+  background: var(--mcp-swatch, #888);
 }
 
 .manage-color-palettes .mcp-view-meta {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  box-sizing: border-box;
   gap: 2px;
   padding: 6px 8px;
   min-width: 0;
 }
 
 .manage-color-palettes .mcp-view-name {
+  display: block;
+  width: 100%;
   color: var(--text-normal);
+  font-size: var(--font-ui-small);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -326,14 +336,21 @@
 }
 
 .manage-color-palettes .mcp-view-hex {
+  display: block;
+  width: 100%;
   color: var(--text-normal);
+  font-size: var(--font-ui-smaller);
   font-family: var(--font-monospace);
 }
 
 .manage-color-palettes .mcp-view-var {
+  display: block;
+  width: 100%;
+  background: transparent;
+  padding: 0;
   color: var(--text-muted);
   font-family: var(--font-monospace);
-  font-size: var(--font-ui-smaller);
+  font-size: 11px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -73,12 +73,15 @@ function addManageClass(el: HTMLElement): void {
   }
 }
 
+let renderDoc: Document | null = null;
+
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className?: string,
   text?: string,
 ): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
+  const doc = renderDoc ?? document;
+  const node = doc.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
@@ -238,6 +241,7 @@ export class PaletteSettingsTab extends PluginSettingTab {
   render(): void {
     const container = this.containerEl as unknown as HTMLElement;
     if (!container) return;
+    renderDoc = container.ownerDocument ?? document;
     clearElement(container);
     addManageClass(container);
 

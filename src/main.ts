@@ -16,6 +16,8 @@ export default class ManageColorPalettesPlugin extends Plugin {
   private lastCssText = "";
   private unsubscribe: (() => void) | null = null;
   private focusTimer: ReturnType<typeof setTimeout> | null = null;
+  private restoreSettingHooks: (() => void) | null = null;
+  private settingPopoutDoc: Document | null = null;
   private onFocus = (): void => {
     if (this.focusTimer) clearTimeout(this.focusTimer);
     this.focusTimer = setTimeout(() => {
@@ -48,6 +50,18 @@ export default class ManageColorPalettesPlugin extends Plugin {
 
     this.bridge = new StyleSettingsBridge(this.store);
     this.bridge.attach();
+    this.attachAllOpenWindows();
+    this.installSettingWindowHooks();
+    this.registerEvent(
+      this.app.workspace.on("window-open", (_workspaceWindow, win) => {
+        this.bridge?.attachDocument(win.document);
+      }),
+    );
+    this.registerEvent(
+      this.app.workspace.on("window-close", (_workspaceWindow, win) => {
+        this.bridge?.detachDocument(win.document);
+      }),
+    );
 
     registerPaletteView(this, this.store);
     this.addSettingTab(new PaletteSettingsTab(this.app, this, this.store));
@@ -88,6 +102,77 @@ export default class ManageColorPalettesPlugin extends Plugin {
     window.addEventListener("focus", this.onFocus);
   }
 
+  private attachAllOpenWindows(): void {
+    const activeDoc = (globalThis as { activeDocument?: Document }).activeDocument;
+    if (activeDoc) this.bridge?.attachDocument(activeDoc);
+    this.attachSettingWindow();
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      const leafDoc = leaf.view?.containerEl?.ownerDocument;
+      if (leafDoc) this.bridge?.attachDocument(leafDoc);
+    });
+  }
+
+  private getSettingPopoutDoc(): Document | null {
+    const setting = (
+      this.app as unknown as {
+        setting?: { win?: Window | null; modalEl?: HTMLElement | null };
+      }
+    ).setting;
+    return setting?.win?.document ?? setting?.modalEl?.ownerDocument ?? null;
+  }
+
+  private attachSettingWindow(): void {
+    const doc = this.getSettingPopoutDoc();
+    if (!doc) return;
+    if (this.settingPopoutDoc && this.settingPopoutDoc !== doc && this.settingPopoutDoc !== document) {
+      this.bridge?.detachDocument(this.settingPopoutDoc);
+    }
+    this.settingPopoutDoc = doc !== document ? doc : null;
+    this.bridge?.attachDocument(doc);
+  }
+
+  private detachSettingWindow(): void {
+    if (this.settingPopoutDoc && this.settingPopoutDoc !== document) {
+      this.bridge?.detachDocument(this.settingPopoutDoc);
+    }
+    this.settingPopoutDoc = null;
+  }
+
+  private installSettingWindowHooks(): void {
+    const setting = (
+      this.app as unknown as {
+        setting?: {
+          onOpen?: (...args: unknown[]) => unknown;
+          onClose?: (...args: unknown[]) => unknown;
+        };
+      }
+    ).setting;
+    if (!setting || typeof setting.onOpen !== "function" || typeof setting.onClose !== "function") {
+      return;
+    }
+    const origOnOpen = setting.onOpen;
+    const origOnClose = setting.onClose;
+    const plugin = this;
+
+    const wrappedOnOpen = function (this: unknown, ...args: unknown[]) {
+      const result = origOnOpen.apply(this, args);
+      plugin.attachSettingWindow();
+      return result;
+    };
+    const wrappedOnClose = function (this: unknown, ...args: unknown[]) {
+      plugin.detachSettingWindow();
+      return origOnClose.apply(this, args);
+    };
+
+    setting.onOpen = wrappedOnOpen;
+    setting.onClose = wrappedOnClose;
+
+    this.restoreSettingHooks = () => {
+      if (setting.onOpen === wrappedOnOpen) setting.onOpen = origOnOpen;
+      if (setting.onClose === wrappedOnClose) setting.onClose = origOnClose;
+    };
+  }
+
   private applyCss(snapshot: PaletteSnapshot): void {
     const css = compileCssVars(snapshot);
     if (css === this.lastCssText) return;
@@ -101,6 +186,9 @@ export default class ManageColorPalettesPlugin extends Plugin {
   onunload(): void {
     window.removeEventListener("focus", this.onFocus);
     if (this.focusTimer) clearTimeout(this.focusTimer);
+    this.restoreSettingHooks?.();
+    this.restoreSettingHooks = null;
+    this.settingPopoutDoc = null;
     this.unsubscribe?.();
     this.unsubscribe = null;
     this.bridge?.destroy();
