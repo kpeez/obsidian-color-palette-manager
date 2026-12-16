@@ -411,6 +411,36 @@ export class StyleSettingsBridge {
     this.renderGrid();
   };
 
+  private readonly onGridHover = (event: Event): void => {
+    const target = event.target as Element | null;
+    const swatch = target?.closest?.("button.mcp-swatch") as HTMLElement | null;
+    if (swatch && this.hoverLabelEl) {
+      this.hoverLabelEl.textContent = swatch.dataset.label ?? HOVER_HINT;
+    }
+  };
+
+  private readonly onGridLeave = (event: Event): void => {
+    const target = event.target as Element | null;
+    if (target?.closest?.("button.mcp-swatch") && this.hoverLabelEl) {
+      this.hoverLabelEl.textContent = HOVER_HINT;
+    }
+  };
+
+  private readonly onGridClick = (event: Event): void => {
+    const target = event.target as Element | null;
+    const swatch = target?.closest?.("button.mcp-swatch") as HTMLElement | null;
+    const hex = swatch?.dataset.hex;
+    if (!swatch || !hex) return;
+    const appEl =
+      (swatch.closest(".pcr-app") as Element | null) ??
+      this.doc.querySelector(".pcr-app.visible");
+    if (!appEl) {
+      defaultNotice(APPLY_FAILURE);
+      return;
+    }
+    applySwatch(appEl, hex);
+  };
+
   attach(): void {
     if (this.attached) return;
     this.attached = true;
@@ -481,6 +511,19 @@ export class StyleSettingsBridge {
         // ignore
       }
     }
+    if (this.gridEl) {
+      try {
+        this.gridEl.removeEventListener("mouseover", this.onGridHover);
+        this.gridEl.removeEventListener("mouseenter", this.onGridHover, true);
+        this.gridEl.removeEventListener("focusin", this.onGridHover);
+        this.gridEl.removeEventListener("mouseout", this.onGridLeave);
+        this.gridEl.removeEventListener("mouseleave", this.onGridLeave, true);
+        this.gridEl.removeEventListener("focusout", this.onGridLeave);
+        this.gridEl.removeEventListener("click", this.onGridClick);
+      } catch {
+        // ignore
+      }
+    }
     this.trayEl = null;
     this.selectEl = null;
     this.searchEl = null;
@@ -525,6 +568,13 @@ export class StyleSettingsBridge {
     tray.addEventListener("wheel", this.onTrayWheel, { passive: true });
     select.addEventListener("change", this.onSelectChange);
     search.addEventListener("input", this.onSearchInput);
+    grid.addEventListener("mouseover", this.onGridHover);
+    grid.addEventListener("mouseenter", this.onGridHover, true);
+    grid.addEventListener("focusin", this.onGridHover);
+    grid.addEventListener("mouseout", this.onGridLeave);
+    grid.addEventListener("mouseleave", this.onGridLeave, true);
+    grid.addEventListener("focusout", this.onGridLeave);
+    grid.addEventListener("click", this.onGridClick);
 
     this.trayEl = tray;
     this.selectEl = select;
@@ -603,34 +653,13 @@ export class StyleSettingsBridge {
         swatch.type = "button";
         swatch.className = "mcp-swatch";
         swatch.style.setProperty("--mcp-swatch", color.hex);
-        swatch.title = `${color.name} · ${color.hex}`;
+        const label = `${color.name} · ${color.hex}`;
+        swatch.title = label;
         swatch.setAttribute("aria-label", `${color.name} ${color.hex}`);
         swatch.dataset.paletteId = palette.id;
         swatch.dataset.colorId = color.id;
-
-        const label = `${color.name} · ${color.hex}`;
-        swatch.addEventListener("mouseenter", () => {
-          if (this.hoverLabelEl) this.hoverLabelEl.textContent = label;
-        });
-        swatch.addEventListener("focus", () => {
-          if (this.hoverLabelEl) this.hoverLabelEl.textContent = label;
-        });
-        swatch.addEventListener("mouseleave", () => {
-          if (this.hoverLabelEl) this.hoverLabelEl.textContent = HOVER_HINT;
-        });
-        swatch.addEventListener("blur", () => {
-          if (this.hoverLabelEl) this.hoverLabelEl.textContent = HOVER_HINT;
-        });
-        swatch.addEventListener("click", () => {
-          const appEl =
-            (swatch.closest(".pcr-app") as Element | null) ??
-            this.doc.querySelector(".pcr-app.visible");
-          if (!appEl) {
-            defaultNotice(APPLY_FAILURE);
-            return;
-          }
-          applySwatch(appEl, color.hex);
-        });
+        swatch.dataset.hex = color.hex;
+        swatch.dataset.label = label;
 
         grid.appendChild(swatch);
       }

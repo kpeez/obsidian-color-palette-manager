@@ -41,7 +41,6 @@ export default class ManageColorPalettesPlugin extends Plugin {
     this.styleEl = document.createElement("style");
     this.styleEl.id = "manage-color-palettes-vars";
     document.head.appendChild(this.styleEl);
-    this.applyCss(this.store.snapshot);
 
     this.unsubscribe = this.store.subscribe((state) => {
       this.applyCss(state.snapshot);
@@ -72,8 +71,16 @@ export default class ManageColorPalettesPlugin extends Plugin {
       name: "Reload palettes from YAML",
       callback: () => {
         void (async () => {
-          await this.store.load();
-          new Notice("Reloaded palettes.yaml.");
+          const next = await this.store.load();
+          if (next.kind === "ready") {
+            new Notice("Reloaded palettes.yaml.");
+          } else if (next.kind === "missing") {
+            new Notice("palettes.yaml not found; using bundled defaults.");
+          } else {
+            new Notice(
+              `palettes.yaml has ${next.issues.length} validation error(s); keeping previous palettes.`,
+            );
+          }
         })();
       },
     });
@@ -98,7 +105,10 @@ export default class ManageColorPalettesPlugin extends Plugin {
     this.unsubscribe = null;
     this.bridge?.destroy();
     this.bridge = null;
-    this.styleEl?.remove();
-    this.styleEl = null;
+    if (this.styleEl) {
+      this.styleEl.remove();
+      this.styleEl = null;
+      this.app.workspace.trigger("css-change");
+    }
   }
 }

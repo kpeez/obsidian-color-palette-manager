@@ -73,19 +73,6 @@ function addManageClass(el: HTMLElement): void {
   }
 }
 
-function confirmAction(message: string): boolean {
-  try {
-    const w: any = (globalThis as any).window ?? globalThis;
-    const fn = w?.confirm ?? (globalThis as any).confirm;
-    if (typeof fn !== "function") return true;
-    const result = fn.call(w, message);
-    // jsdom's unimplemented confirm returns undefined; treat that as yes.
-    return result === undefined ? true : Boolean(result);
-  } catch {
-    return true;
-  }
-}
-
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className?: string,
@@ -128,6 +115,7 @@ export class PaletteSettingsTab extends PluginSettingTab {
   unsubscribe: (() => void) | null = null;
   _visible = false;
   private lastPersistedJson: string | null = null;
+  private openPaletteIds: Set<string> | null = null;
 
   constructor(app: any, plugin: any, store: PaletteStoreLike) {
     super(app, plugin);
@@ -155,6 +143,9 @@ export class PaletteSettingsTab extends PluginSettingTab {
       } catch {
         this.unsubscribe = null;
       }
+    }
+    if (typeof this.store?.load === "function") {
+      void this.store.load();
     }
     this.render();
   }
@@ -341,8 +332,9 @@ export class PaletteSettingsTab extends PluginSettingTab {
       addPaletteBtn.addEventListener("click", () => {
         const draft = this.ensureDraft();
         const takenPaletteIds = new Set(draft.palettes.map((p) => p.id));
+        const newId = uniqueId(slugifyId("New palette"), takenPaletteIds);
         draft.palettes.push({
-          id: uniqueId(slugifyId("New palette"), takenPaletteIds),
+          id: newId,
           name: "New palette",
           colors: [
             {
@@ -352,6 +344,7 @@ export class PaletteSettingsTab extends PluginSettingTab {
             },
           ],
         });
+        this.openPaletteIds?.add(newId);
         this.render();
         void this.persistDraft();
       });
@@ -365,6 +358,11 @@ export class PaletteSettingsTab extends PluginSettingTab {
       container.appendChild(banner);
     }
 
+    if (this.openPaletteIds === null) {
+      this.openPaletteIds = new Set(
+        source.palettes.length > 0 ? [source.palettes[0].id] : [],
+      );
+    }
     const palettesWrap = el("div", "mcp-palettes");
     source.palettes.forEach((palette, paletteIndex) => {
       palettesWrap.appendChild(
@@ -392,11 +390,24 @@ export class PaletteSettingsTab extends PluginSettingTab {
     editable: boolean,
   ): HTMLElement {
     const details = el("details", "mcp-palette-block");
-    details.open = true;
-    details.setAttribute("open", "");
+    const isOpen = this.openPaletteIds?.has(palette.id) ?? paletteIndex === 0;
+    details.open = isOpen;
+    if (isOpen) details.setAttribute("open", "");
+    details.addEventListener("toggle", () => {
+      if (!this.openPaletteIds) this.openPaletteIds = new Set();
+      if (details.open) {
+        this.openPaletteIds.add(palette.id);
+      } else {
+        this.openPaletteIds.delete(palette.id);
+      }
+    });
 
     const summary = el("summary", "mcp-palette-summary");
-    summary.appendChild(el("span", "mcp-palette-name", palette.name));
+    const summaryNameEl = el("span", "mcp-palette-name", palette.name);
+    summary.appendChild(summaryNameEl);
+    summary.appendChild(
+      el("span", "mcp-palette-count", `(${palette.colors.length})`),
+    );
     summary.appendChild(el("code", "mcp-palette-id", palette.id));
     details.appendChild(summary);
 
@@ -411,9 +422,11 @@ export class PaletteSettingsTab extends PluginSettingTab {
     if (editable) {
       nameInput.addEventListener("input", () => {
         palette.name = nameInput.value;
+        summaryNameEl.textContent = nameInput.value;
       });
       nameInput.addEventListener("change", () => {
         palette.name = nameInput.value;
+        summaryNameEl.textContent = nameInput.value;
         void this.persistDraft();
       });
     }
@@ -465,11 +478,25 @@ export class PaletteSettingsTab extends PluginSettingTab {
       className: "mcp-delete-palette-button",
       disabled: !editable,
     });
+    let armedPaletteDelete = false;
+    let armPaletteTimer: ReturnType<typeof setTimeout> | null = null;
     deleteBtn.addEventListener("click", () => {
       if (!editable) return;
-      if (!confirmAction(`Delete palette "${palette.name}"?`)) return;
+      if (!armedPaletteDelete) {
+        armedPaletteDelete = true;
+        deleteBtn.textContent = "Confirm delete?";
+        deleteBtn.classList.add("mod-warning");
+        armPaletteTimer = setTimeout(() => {
+          armedPaletteDelete = false;
+          deleteBtn.textContent = "Delete palette";
+          deleteBtn.classList.remove("mod-warning");
+        }, 3000);
+        return;
+      }
+      if (armPaletteTimer) clearTimeout(armPaletteTimer);
       const draft = this.ensureDraft();
       draft.palettes.splice(paletteIndex, 1);
+      this.openPaletteIds?.delete(palette.id);
       this.render();
       void this.persistDraft();
     });
@@ -539,6 +566,7 @@ export class PaletteSettingsTab extends PluginSettingTab {
     if (!editable) colorInput.disabled = true;
 
     if (editable) {
+      let dirtyFromPicker = false;
       const applyColor = (persist: boolean) => {
         let normalized: string;
         try {
@@ -546,15 +574,19 @@ export class PaletteSettingsTab extends PluginSettingTab {
         } catch {
           return;
         }
-        if (normalized === color.hex) {
+        if (normalized !== color.hex) {
+          color.hex = normalized;
           hexInput.value = normalized;
-          return;
+          dirtyFromPicker = true;
+        } else {
+          hexInput.value = normalized;
         }
-        color.hex = normalized;
-        hexInput.value = normalized;
-        // Persist only on change: input fires continuously while the
-        // native picker drags, and a save re-renders (detaching it).
-        if (persist) void this.persistDraft();
+        // Persist only on change so dragging the native picker does not re-render mid-drag,
+        // while still persisting when input already updated color.hex before change fired.
+        if (persist && dirtyFromPicker) {
+          dirtyFromPicker = false;
+          void this.persistDraft();
+        }
       };
       colorInput.addEventListener("input", () => applyColor(false));
       colorInput.addEventListener("change", () => applyColor(true));
@@ -570,6 +602,7 @@ export class PaletteSettingsTab extends PluginSettingTab {
         }
         color.hex = normalized;
         hexInput.value = normalized;
+        colorInput.value = normalized;
         void this.persistDraft();
       });
     }
@@ -618,13 +651,27 @@ export class PaletteSettingsTab extends PluginSettingTab {
       disabled: !editable || colorIndex === palette.colors.length - 1,
     });
     downBtn.addEventListener("click", () => moveColor(1));
-    const deleteBtn = buttonEl("Delete color", {
+    const deleteBtn = buttonEl("Delete", {
       className: "mcp-delete-color-button",
+      ariaLabel: `Delete color ${color.name}`,
       disabled: !editable,
     });
+    let armedColorDelete = false;
+    let armColorTimer: ReturnType<typeof setTimeout> | null = null;
     deleteBtn.addEventListener("click", () => {
       if (!editable) return;
-      if (!confirmAction(`Delete color "${color.name}"?`)) return;
+      if (!armedColorDelete) {
+        armedColorDelete = true;
+        deleteBtn.textContent = "Confirm?";
+        deleteBtn.classList.add("mod-warning");
+        armColorTimer = setTimeout(() => {
+          armedColorDelete = false;
+          deleteBtn.textContent = "Delete";
+          deleteBtn.classList.remove("mod-warning");
+        }, 3000);
+        return;
+      }
+      if (armColorTimer) clearTimeout(armColorTimer);
       const draft = this.ensureDraft();
       const draftPalette = draft.palettes[paletteIndex];
       if (!draftPalette) return;

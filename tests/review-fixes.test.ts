@@ -4,6 +4,7 @@ import { PaletteStore } from "../src/store";
 import type { StorageAdapter } from "../src/store";
 import { PaletteViewChild } from "../src/palette-view";
 import { ColorPickerModal, buildColorChoices } from "../src/color-modal";
+import { PaletteSettingsTab } from "../src/settings-tab";
 import { Notice } from "obsidian";
 import type { PaletteSnapshot } from "../src/palettes";
 
@@ -182,5 +183,52 @@ describe("review fixes: palette-view and modal", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(noticeMessages().join("\n")).toContain("Could not copy #002FA7");
     vi.restoreAllMocks();
+  });
+});
+
+describe("independent review fixes: settings tab", () => {
+  it("persists native color picker changes after drag input followed by change", async () => {
+    const initial = `version: 1\npalettes:\n  - id: personal\n    name: Personal\n    colors:\n      - id: klein-blue\n        name: Klein blue\n        hex: "#002FA7"\n`;
+    const adapter = new SlowAdapter({ ".obsidian/palettes.yaml": initial });
+    const store = new PaletteStore(adapter);
+    await store.load();
+
+    const tab = new PaletteSettingsTab({}, {}, store);
+    tab.containerEl = document.createElement("div");
+    tab.display();
+
+    const colorInput = tab.containerEl.querySelector<HTMLInputElement>(".mcp-color-input");
+    expect(colorInput).not.toBeNull();
+    colorInput!.value = "#123456";
+    colorInput!.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(adapter.files.get(".obsidian/palettes.yaml")).toContain("#002FA7");
+
+    colorInput!.dispatchEvent(new Event("change", { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(adapter.files.get(".obsidian/palettes.yaml")).toContain("#123456");
+  });
+
+  it("requires two clicks for inline color deletion and reloads on display", async () => {
+    const initial = `version: 1\npalettes:\n  - id: personal\n    name: Personal\n    colors:\n      - id: klein-blue\n        name: Klein blue\n        hex: "#002FA7"\n      - id: meta-blue\n        name: Meta blue\n        hex: "#0081FB"\n`;
+    const adapter = new SlowAdapter({ ".obsidian/palettes.yaml": initial });
+    const store = new PaletteStore(adapter);
+    await store.load();
+    const loadSpy = vi.spyOn(store, "load");
+
+    const tab = new PaletteSettingsTab({}, {}, store);
+    tab.containerEl = document.createElement("div");
+    tab.display();
+    expect(loadSpy).toHaveBeenCalledTimes(1);
+
+    const delBtn = tab.containerEl.querySelector<HTMLButtonElement>(".mcp-delete-color-button");
+    expect(delBtn).not.toBeNull();
+    delBtn!.click();
+    expect(delBtn!.textContent).toBe("Confirm?");
+    expect(store.snapshot.palettes[0].colors).toHaveLength(2);
+
+    delBtn!.click();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(store.snapshot.palettes[0].colors).toHaveLength(1);
+    expect(store.snapshot.palettes[0].colors[0].id).toBe("meta-blue");
   });
 });

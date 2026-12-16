@@ -76,6 +76,12 @@
   font-weight: 400;
 }
 
+.manage-color-palettes .mcp-palette-count {
+  color: var(--text-muted);
+  font-weight: 400;
+  font-size: var(--font-ui-smaller);
+}
+
 .manage-color-palettes .mcp-palette-controls {
   display: flex;
   flex-wrap: wrap;
@@ -161,38 +167,53 @@
 }
 
 .mcp-pickr-tray {
+  box-sizing: border-box;
+  width: 100%;
   background: var(--background-primary);
   border: 1px solid var(--background-modifier-border);
   color: var(--text-normal);
-  padding: 10px 12px;
-  margin: 8px 0;
-  border-radius: 8px;
-  max-width: 320px;
+  padding: 6px 8px;
+  margin: 6px 0;
+  border-radius: 6px;
 }
 
-.mcp-pickr-tray .mcp-palette-select {
-  width: 100%;
-  min-width: 160px;
-  margin: 0 0 8px;
+.mcp-pickr-tray .mcp-tray-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 4px;
 }
 
+.mcp-pickr-tray .mcp-palette-select,
 .mcp-pickr-tray .mcp-search {
+  box-sizing: border-box;
   width: 100%;
-  min-width: 160px;
-  margin: 0 0 8px;
+  min-width: 0;
+  height: 26px;
+  font-size: 12px;
+  padding: 2px 6px;
+  margin: 0;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
 }
 
 .mcp-pickr-tray .mcp-hover-label {
   color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
-  margin: 0 0 6px;
+  font-size: 11px;
+  line-height: 1.3;
+  margin: 0 0 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .mcp-pickr-tray .mcp-swatch-grid {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  max-height: 84px;
+  max-height: 78px;
   overflow-y: auto;
   padding: 2px;
 }
@@ -200,10 +221,14 @@
 .mcp-pickr-tray .mcp-swatch-grid button.mcp-swatch {
   width: 22px;
   height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  flex: 0 0 auto;
   padding: 0;
   margin: 0;
+  box-shadow: none;
   border: 1px solid var(--background-modifier-border);
-  background: var(--mcp-swatch,#888);
+  background: var(--mcp-swatch, #888);
   cursor: pointer;
   border-radius: 4px;
 }
@@ -256,6 +281,9 @@
 }
 
 .manage-color-palettes button.mcp-view-swatch {
+  height: auto;
+  white-space: normal;
+  box-shadow: none;
   padding: 0;
   margin: 0;
   font: inherit;
