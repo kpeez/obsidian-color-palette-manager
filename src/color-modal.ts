@@ -1,0 +1,130 @@
+import {
+  FuzzySuggestModal,
+  Notice,
+  type FuzzyMatch,
+} from "obsidian";
+import {
+  cssVarFor,
+  type ColorEntry,
+  type PaletteSnapshot,
+} from "./palettes";
+import { copyText, type PaletteStoreLike } from "./palette-view";
+
+export interface ColorChoice {
+  paletteId: string;
+  paletteName: string;
+  color: ColorEntry;
+  cssVar: string;
+}
+
+export type CopyMode = "hex" | "var";
+
+export function buildColorChoices(
+  snapshot: PaletteSnapshot,
+): ColorChoice[] {
+  const choices: ColorChoice[] = [];
+  for (const palette of snapshot.palettes) {
+    for (const color of palette.colors) {
+      choices.push({
+        paletteId: palette.id,
+        paletteName: palette.name,
+        color,
+        cssVar: cssVarFor(palette.id, color.id),
+      });
+    }
+  }
+  return choices;
+}
+
+export function formatChoice(choice: ColorChoice): string {
+  return `${choice.color.name} ${choice.color.hex} ${choice.cssVar} ${choice.paletteName}`;
+}
+
+export async function copyColorChoice(
+  choice: ColorChoice,
+  mode: CopyMode = "hex",
+): Promise<void> {
+  if (mode === "var") {
+    const text = `var(${choice.cssVar})`;
+    await copyText(text);
+    new Notice(`Copied ${text} (${choice.color.name})`);
+  } else {
+    await copyText(choice.color.hex);
+    new Notice(`Copied ${choice.color.hex} (${choice.color.name})`);
+  }
+}
+
+export class ColorPickerModal extends FuzzySuggestModal<ColorChoice> {
+  private readonly store: PaletteStoreLike;
+  private readonly mode: CopyMode;
+  private readonly onChoose?: (choice: ColorChoice) => void;
+
+  constructor(
+    app: any,
+    store: PaletteStoreLike,
+    mode: CopyMode = "hex",
+    opts?: { onChoose?: (choice: ColorChoice) => void },
+  ) {
+    super(app);
+    this.store = store;
+    this.mode = mode;
+    this.onChoose = opts?.onChoose;
+  }
+
+  getItems(): ColorChoice[] {
+    return buildColorChoices(this.store.snapshot);
+  }
+
+  getItemText(item: ColorChoice): string {
+    return formatChoice(item);
+  }
+
+  onChooseItem(item: ColorChoice): void {
+    if (this.onChoose) {
+      this.onChoose(item);
+    } else {
+      void copyColorChoice(item, this.mode);
+    }
+    this.close();
+  }
+
+  renderSuggestion(match: FuzzyMatch<ColorChoice>, el: HTMLElement): void {
+    const item = (
+      (match as unknown as { item?: ColorChoice } | null)?.item ??
+      (match as unknown as ColorChoice)
+    ) as ColorChoice | undefined;
+
+    el.replaceChildren();
+    if (!item?.color) return;
+
+    const doc = el.ownerDocument ?? document;
+    const row = doc.createElement("div");
+    row.className = "mcp-modal-row";
+    el.appendChild(row);
+
+    const swatch = doc.createElement("span");
+    swatch.className = "mcp-modal-swatch";
+    swatch.style.background = item.color.hex;
+    row.appendChild(swatch);
+
+    const name = doc.createElement("span");
+    name.className = "mcp-modal-name";
+    name.textContent = item.color.name;
+    row.appendChild(name);
+
+    const paletteName = doc.createElement("span");
+    paletteName.className = "mcp-modal-palette";
+    paletteName.textContent = item.paletteName;
+    row.appendChild(paletteName);
+
+    const hex = doc.createElement("span");
+    hex.className = "mcp-modal-hex";
+    hex.textContent = item.color.hex;
+    row.appendChild(hex);
+
+    const cssVar = doc.createElement("code");
+    cssVar.className = "mcp-modal-var";
+    cssVar.textContent = item.cssVar;
+    row.appendChild(cssVar);
+  }
+}
