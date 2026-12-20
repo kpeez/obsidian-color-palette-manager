@@ -9,6 +9,7 @@ import {
 import type { DecorationSet, EditorView, ViewUpdate } from "@codemirror/view";
 import { cssVarFor } from "./palettes";
 import type { PaletteSnapshot } from "./palettes";
+import { copyText } from "./clipboard";
 
 export interface InlineChipsStore {
   snapshot: PaletteSnapshot;
@@ -155,39 +156,7 @@ export async function copyChipText(
   text: string,
   ownerDoc?: Document,
 ): Promise<boolean> {
-  try {
-    if (
-      typeof navigator !== "undefined" &&
-      navigator.clipboard?.writeText
-    ) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // Fall through to the textarea fallback.
-  }
-  try {
-    const doc = ownerDoc ?? (typeof document !== "undefined" ? document : null);
-    if (!doc) return false;
-    const textarea = doc.createElement("textarea");
-    textarea.value = text;
-    textarea.setAttribute("readonly", "");
-    textarea.style.position = "fixed";
-    textarea.style.opacity = "0";
-    doc.body.appendChild(textarea);
-    try {
-      textarea.select();
-      return typeof document.execCommand === "function"
-        ? document.execCommand("copy")
-        : false;
-    } catch {
-      return false;
-    } finally {
-      textarea.remove();
-    }
-  } catch {
-    return false;
-  }
+  return copyText(text, ownerDoc);
 }
 
 async function copyChipWithNotice(
@@ -222,7 +191,7 @@ export function createInlineChipsPostProcessor(
 ): (el: HTMLElement) => void {
   return (el: HTMLElement): void => {
     if (!isEnabled()) return;
-    const doc = el.ownerDocument ?? document;
+    const doc = el.ownerDocument ?? activeDocument;
     const index = buildInlineIndex(store.snapshot);
     const walker = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     const textNodes: Text[] = [];
@@ -297,7 +266,7 @@ export class ColorChipWidget extends WidgetType {
   }
 
   toDOM(_view: EditorView): HTMLElement {
-    const doc = _view.dom.ownerDocument ?? document;
+    const doc = _view.dom.ownerDocument ?? activeDocument;
     const chip = doc.createElement("span");
     chip.className = "cpm-inline-chip cm-chip";
     chip.style.setProperty("--cpm-chip", this.hex);
@@ -436,7 +405,7 @@ export function createInlineChipsEditorExtension(
         decorations: (value) => value.decorations,
       },
     );
-    return plugin.extension as Extension;
+    return plugin.extension;
   } catch {
     return [];
   }

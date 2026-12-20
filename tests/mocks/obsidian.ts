@@ -1,28 +1,52 @@
 // Minimal Obsidian mock for vitest (jsdom). Only what unit tests need.
+if (
+  typeof document !== "undefined" &&
+  typeof (globalThis as { activeDocument?: Document }).activeDocument === "undefined"
+) {
+  (globalThis as { activeDocument?: Document }).activeDocument = document;
+}
+
 export class Notice {
   static messages: string[] = [];
   constructor(message?: string) {
     Notice.messages.push(message ?? "");
   }
-  hide() {}
-  setMessage(m: string) { Notice.messages.push(m); return this; }
+  hide(): void {}
+  setMessage(m: string): this {
+    Notice.messages.push(m);
+    return this;
+  }
 }
 
 export function normalizePath(p: string): string {
-  return p.replace(/\\/g, "/").replace(/\/{2,}/g, "/").replace(/\/+$/g, "").replace(/^\.\//, "");
+  return p
+    .replace(/\\/g, "/")
+    .replace(/\/{2,}/g, "/")
+    .replace(/\/+$/g, "")
+    .replace(/^\.\//, "");
 }
 
 export class Component {
-  private _children: any[] = [];
-  register(cb: any) { return cb; }
-  registerEvent(_e: any) {}
-  registerDomEvent(..._args: any[]) {}
-  addChild<T extends Component>(c: T): T { this._children.push(c); c.onload?.(); return c; }
-  removeChild(_c: any) {}
-  load() { this.onload?.(); }
-  unload() { this.onunload?.(); }
-  onload() {}
-  onunload() {}
+  private _children: Component[] = [];
+  register(cb: () => void): () => void {
+    return cb;
+  }
+  registerEvent(_e: unknown): void {}
+  registerDomEvent(..._args: unknown[]): void {}
+  addChild<T extends Component>(c: T): T {
+    this._children.push(c);
+    c.onload();
+    return c;
+  }
+  removeChild(_c: Component): void {}
+  load(): void {
+    this.onload();
+  }
+  unload(): void {
+    this.onunload();
+  }
+  onload(): void {}
+  onunload(): void {}
 }
 
 export class MarkdownRenderChild extends Component {
@@ -34,12 +58,12 @@ export class MarkdownRenderChild extends Component {
 }
 
 export class Modal extends Component {
-  app: any;
+  app: unknown;
   contentEl: HTMLElement;
   titleEl: HTMLElement;
   modalEl: HTMLElement;
   containerEl: HTMLElement;
-  constructor(app?: any) {
+  constructor(app?: unknown) {
     super();
     this.app = app;
     this.contentEl = document.createElement("div");
@@ -49,80 +73,170 @@ export class Modal extends Component {
     this.modalEl.appendChild(this.containerEl);
     this.containerEl.appendChild(this.contentEl);
   }
-  open() { this.onOpen(); }
-  close() { this.onClose(); }
-  onOpen() {}
-  onClose() {}
-  setTitle(_t: string) {}
+  open(): void {
+    this.onOpen();
+  }
+  close(): void {
+    this.onClose();
+  }
+  onOpen(): void {}
+  onClose(): void {}
+  setTitle(_t: string): void {}
 }
 
-export class FuzzySuggestModal<T = any> extends Modal {
-  getItems(): T[] { return []; }
-  getItemText(_item: T): string { return ""; }
-  onChooseItem(_item: T, _evt: MouseEvent | KeyboardEvent) {}
-  renderSuggestion(_match: any, _el: HTMLElement) {}
+export class FuzzySuggestModal<T = unknown> extends Modal {
+  getItems(): T[] {
+    return [];
+  }
+  getItemText(_item: T): string {
+    return "";
+  }
+  onChooseItem(_item: T, _evt: MouseEvent | KeyboardEvent): void {}
+  renderSuggestion(_match: FuzzyMatch<T>, _el: HTMLElement): void {}
+}
+
+export interface MockMenuItem {
+  title: string;
+  icon: string;
+  disabled: boolean;
+  _fn?: () => unknown;
+  setTitle(t: string): MockMenuItem;
+  setIcon(i: string): MockMenuItem;
+  setDisabled(d: boolean): MockMenuItem;
+  onClick(fn: () => unknown): MockMenuItem;
 }
 
 export class Menu extends Component {
-  items: any[] = [];
-  constructor(public app?: any) { super(); }
-  addItem(cb: (item: any) => void): this {
-    const item = {
-      title: "", icon: "", disabled: false,
-      setTitle(t: string) { this.title = t; return this; },
-      setIcon(i: string) { this.icon = i; return this; },
-      setDisabled(d: boolean) { this.disabled = d; return this; },
-      onClick(fn: any) { (this as any)._fn = fn; return this; },
+  static lastShown: Menu | null = null;
+  items: MockMenuItem[] = [];
+  constructor(public app?: unknown) {
+    super();
+  }
+  addItem(cb: (item: MockMenuItem) => void): this {
+    const item: MockMenuItem = {
+      title: "",
+      icon: "",
+      disabled: false,
+      setTitle(t: string) {
+        this.title = t;
+        return this;
+      },
+      setIcon(i: string) {
+        this.icon = i;
+        return this;
+      },
+      setDisabled(d: boolean) {
+        this.disabled = d;
+        return this;
+      },
+      onClick(fn: () => unknown) {
+        this._fn = fn;
+        return this;
+      },
     };
     cb(item);
     this.items.push(item);
     return this;
   }
-  showAtMouseEvent(_e: MouseEvent) {}
-  showAtPosition(_p: any) {}
+  showAtMouseEvent(_e: MouseEvent): this {
+    Menu.lastShown = this;
+    return this;
+  }
+  showAtPosition(_p: unknown): this {
+    Menu.lastShown = this;
+    return this;
+  }
 }
 
 export class Plugin extends Component {
-  app: any;
-  manifest: any;
-  constructor(app?: any, manifest?: any) { super(); this.app = app; this.manifest = manifest; }
-  async loadData() { return null; }
-  async saveData(_d: any) {}
-  addSettingTab(_t: any) {}
-  registerMarkdownCodeBlockProcessor(..._a: any[]) { return () => {}; }
-  addCommand(_c: any) {}
+  app: unknown;
+  manifest: unknown;
+  constructor(app?: unknown, manifest?: unknown) {
+    super();
+    this.app = app;
+    this.manifest = manifest;
+  }
+  loadData(): Promise<unknown> {
+    return Promise.resolve(null);
+  }
+  saveData(_d: unknown): Promise<void> {
+    return Promise.resolve();
+  }
+  addSettingTab(_t: unknown): void {}
+  registerMarkdownCodeBlockProcessor(..._a: unknown[]): () => void {
+    return () => {};
+  }
+  addCommand(_c: unknown): void {}
 }
 
 export class PluginSettingTab extends Component {
-  app: any;
-  plugin: any;
+  app: unknown;
+  plugin: unknown;
   containerEl: HTMLElement;
-  constructor(app?: any, plugin?: any) {
+  constructor(app?: unknown, plugin?: unknown) {
     super();
     this.app = app;
     this.plugin = plugin;
     this.containerEl = document.createElement("div");
   }
-  display() {}
-  hide() {}
+  display(): void {}
+  hide(): void {}
 }
 
 export class Setting {
   settingEl: HTMLElement;
+  infoEl: HTMLElement;
+  nameEl: HTMLElement;
+  descEl: HTMLElement;
   controlEl: HTMLElement;
-  constructor(_parent?: any) {
-    this.settingEl = document.createElement("div");
-    this.controlEl = document.createElement("div");
+  constructor(parent?: HTMLElement) {
+    const doc = parent?.ownerDocument ?? document;
+    this.settingEl = doc.createElement("div");
+    this.settingEl.className = "setting-item";
+    this.infoEl = doc.createElement("div");
+    this.infoEl.className = "setting-item-info";
+    this.nameEl = doc.createElement("div");
+    this.nameEl.className = "setting-item-name";
+    this.descEl = doc.createElement("div");
+    this.descEl.className = "setting-item-description";
+    this.infoEl.appendChild(this.nameEl);
+    this.infoEl.appendChild(this.descEl);
+    this.controlEl = doc.createElement("div");
+    this.controlEl.className = "setting-item-control";
+    this.settingEl.appendChild(this.infoEl);
     this.settingEl.appendChild(this.controlEl);
+    parent?.appendChild(this.settingEl);
   }
-  setName(_n: string) { return this; }
-  setDesc(_d: string) { return this; }
-  setHeading() { return this; }
-  addText(_cb: any) { return this; }
-  addButton(_cb: any) { return this; }
-  addToggle(_cb: any) { return this; }
-  addDropdown(_cb: any) { return this; }
-  addColorPicker(_cb: any) { return this; }
+  setName(name: string): this {
+    this.nameEl.textContent = name;
+    return this;
+  }
+  setDesc(desc: string): this {
+    this.descEl.textContent = desc;
+    return this;
+  }
+  setHeading(): this {
+    this.settingEl.classList.add("setting-item-heading");
+    return this;
+  }
+  addText(_cb: unknown): this {
+    return this;
+  }
+  addButton(_cb: unknown): this {
+    return this;
+  }
+  addToggle(_cb: unknown): this {
+    return this;
+  }
+  addDropdown(_cb: unknown): this {
+    return this;
+  }
+  addColorPicker(_cb: unknown): this {
+    return this;
+  }
 }
 
-export interface FuzzyMatch<T> { item: T; match: any; }
+export interface FuzzyMatch<T> {
+  item: T;
+  match: unknown;
+}

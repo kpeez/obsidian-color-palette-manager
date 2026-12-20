@@ -89,26 +89,34 @@ function buildPickrDom(opts?: {
   initialStyle?: string;
 }): PickrDom {
   let clicks = 0;
-  document.body.innerHTML = `
-    <div class="style-settings-container">
-      <button type="button" class="pcr-button">pick</button>
-    </div>
-    <div class="pcr-app visible">
-      <div class="pcr-current-color" style="${opts?.initialStyle ?? "--pcr-color: rgb(0,0,0)"}"></div>
-      <div class="pcr-color-opacity"${opts?.opacityHidden ? " hidden" : ""}></div>
-      <input class="pcr-result" value="#000000">
-      <button type="button" class="pcr-save">Save</button>
-      <div class="pcr-interaction"></div>
-    </div>`;
-  const app = document.querySelector(".pcr-app.visible") as HTMLElement;
-  const currentColor = app.querySelector(
-    ".pcr-current-color",
-  ) as HTMLElement;
-  const opacity = app.querySelector(".pcr-color-opacity") as HTMLElement;
-  const result = app.querySelector(".pcr-result") as HTMLInputElement;
-  const save = app.querySelector(".pcr-save") as HTMLButtonElement;
-  const interaction = app.querySelector(".pcr-interaction") as HTMLElement;
-  const button = document.querySelector(".pcr-button") as HTMLButtonElement;
+  document.body.replaceChildren();
+  const container = document.createElement("div");
+  container.className = "style-settings-container";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "pcr-button";
+  button.textContent = "pick";
+  container.appendChild(button);
+
+  const app = document.createElement("div");
+  app.className = "pcr-app visible";
+  const currentColor = document.createElement("div");
+  currentColor.className = "pcr-current-color";
+  currentColor.setAttribute("style", opts?.initialStyle ?? "--pcr-color: rgb(0,0,0)");
+  const opacity = document.createElement("div");
+  opacity.className = "pcr-color-opacity";
+  if (opts?.opacityHidden) opacity.setAttribute("hidden", "");
+  const result = document.createElement("input");
+  result.className = "pcr-result";
+  result.value = "#000000";
+  const save = document.createElement("button");
+  save.type = "button";
+  save.className = "pcr-save";
+  save.textContent = "Save";
+  const interaction = document.createElement("div");
+  interaction.className = "pcr-interaction";
+  app.append(currentColor, opacity, result, save, interaction);
+  document.body.append(container, app);
   save.addEventListener("click", () => {
     clicks++;
   });
@@ -162,7 +170,7 @@ function clickButton(button: HTMLButtonElement): void {
 
 function openTray(dom: PickrDom): HTMLElement {
   clickButton(dom.button);
-  const tray = dom.app.querySelector(".cpm-pickr-tray") as HTMLElement | null;
+  const tray = dom.app.querySelector<HTMLElement>(".cpm-pickr-tray");
   expect(tray).not.toBeNull();
   return tray as HTMLElement;
 }
@@ -556,17 +564,24 @@ describe("readActiveHex", () => {
 
   it("falls back to the style attribute --pcr-color value", () => {
     const app = document.createElement("div");
+    const cur = document.createElement("div");
+    cur.className = "pcr-current-color";
+    cur.setAttribute("style", "--pcr-color: rgba(0, 47, 167, 0.5)");
+    const res = document.createElement("input");
+    res.className = "pcr-result";
+    res.value = "";
+    app.append(cur, res);
     document.body.appendChild(app);
-    app.innerHTML = `
-      <div class="pcr-current-color" style="--pcr-color: rgba(0, 47, 167, 0.5)"></div>
-      <input class="pcr-result" value="">`;
     expect(readActiveHex(app)).toBe("#002FA7");
   });
 
   it("returns null when neither source yields a color", () => {
     const app = document.createElement("div");
+    const res = document.createElement("input");
+    res.className = "pcr-result";
+    res.value = "nope";
+    app.appendChild(res);
     document.body.appendChild(app);
-    app.innerHTML = `<input class="pcr-result" value="nope">`;
     expect(readActiveHex(app)).toBeNull();
     const empty = document.createElement("div");
     document.body.appendChild(empty);
@@ -720,16 +735,10 @@ describe("swatch context menu", () => {
     const tray = openTray(dom);
     const first = swatches(tray)[0];
 
-    let captured: {
-      items: Array<{ title: string; _fn?: () => unknown }>;
-    } | null = null;
-    const proto = Menu.prototype as unknown as {
-      showAtMouseEvent: (ev: MouseEvent) => void;
+    const mockMenu = Menu as unknown as {
+      lastShown: { items: Array<{ title: string; _fn?: () => unknown }> } | null;
     };
-    const original = proto.showAtMouseEvent;
-    proto.showAtMouseEvent = function (this: unknown) {
-      captured = this as typeof captured;
-    };
+    mockMenu.lastShown = null;
     try {
       const event = new MouseEvent("contextmenu", {
         bubbles: true,
@@ -737,10 +746,8 @@ describe("swatch context menu", () => {
       });
       first.dispatchEvent(event);
       expect(event.defaultPrevented).toBe(true);
-      expect(captured).not.toBeNull();
-      const menu = captured as unknown as {
-        items: Array<{ title: string; _fn?: () => unknown }>;
-      };
+      expect(mockMenu.lastShown).not.toBeNull();
+      const menu = mockMenu.lastShown!;
       expect(menu.items).toHaveLength(2);
       expect(menu.items[0].title).toBe("Copy hex (#112233)");
       expect(menu.items[1].title).toBe(
@@ -759,7 +766,6 @@ describe("swatch context menu", () => {
         "Copied var(--palette-coastal-harbor-ink)",
       );
     } finally {
-      proto.showAtMouseEvent = original;
       bridge.destroy();
     }
   });
@@ -771,14 +777,8 @@ describe("swatch context menu", () => {
     bridge.attach();
     const tray = openTray(dom);
 
-    let captured: unknown = null;
-    const proto = Menu.prototype as unknown as {
-      showAtMouseEvent: (ev: MouseEvent) => void;
-    };
-    const original = proto.showAtMouseEvent;
-    proto.showAtMouseEvent = function (this: unknown) {
-      captured = this;
-    };
+    const mockMenu = Menu as unknown as { lastShown: unknown };
+    mockMenu.lastShown = null;
     try {
       const grid = tray.querySelector(".cpm-swatch-grid") as HTMLElement;
       const event = new MouseEvent("contextmenu", {
@@ -787,9 +787,8 @@ describe("swatch context menu", () => {
       });
       grid.dispatchEvent(event);
       expect(event.defaultPrevented).toBe(false);
-      expect(captured).toBeNull();
+      expect(mockMenu.lastShown).toBeNull();
     } finally {
-      proto.showAtMouseEvent = original;
       bridge.destroy();
     }
   });

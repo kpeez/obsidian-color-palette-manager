@@ -1,6 +1,7 @@
 import {
   FuzzySuggestModal,
   Notice,
+  type App,
   type FuzzyMatch,
 } from "obsidian";
 import {
@@ -80,7 +81,7 @@ export class ColorPickerModal extends FuzzySuggestModal<ColorChoice> {
   private readonly onChoose?: (choice: ColorChoice) => void;
 
   constructor(
-    app: any,
+    app: App,
     store: PaletteStoreLike,
     mode: CopyMode = "hex",
     opts?: { onChoose?: (choice: ColorChoice) => void },
@@ -94,7 +95,7 @@ export class ColorPickerModal extends FuzzySuggestModal<ColorChoice> {
   }
 
   onOpen(): void {
-    super.onOpen();
+    void super.onOpen();
     this.modalEl?.classList.add("color-palette-manager");
     this.containerEl?.classList.add("color-palette-manager");
   }
@@ -128,7 +129,7 @@ export class ColorPickerModal extends FuzzySuggestModal<ColorChoice> {
     el.replaceChildren();
     if (!item?.color) return;
 
-    const doc = el.ownerDocument ?? document;
+    const doc = el.ownerDocument ?? activeDocument;
     const row = doc.createElement("div");
     row.className = "cpm-modal-row";
     el.appendChild(row);

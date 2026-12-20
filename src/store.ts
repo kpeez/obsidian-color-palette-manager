@@ -88,7 +88,7 @@ export class PaletteStore {
     opts?: { configDir?: string; defaultsText?: string },
   ) {
     this.adapter = adapter;
-    this.configDir = normalizeConfigDir(opts?.configDir ?? ".obsidian");
+    this.configDir = normalizeConfigDir(opts?.configDir ?? "");
     this.defaultsText = opts?.defaultsText;
   }
 

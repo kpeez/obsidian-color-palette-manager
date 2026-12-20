@@ -6,8 +6,16 @@ import {
 import type { StorageAdapter, StoreState } from "../src/store";
 import type { PaletteDraft } from "../src/palettes";
 
+const CONFIG_DIR = ".obsidian";
 const PATH = ".obsidian/palettes.yaml";
 const BACKUP_PATH = ".obsidian/palettes.yaml.bak";
+
+function makeStore(
+  adapter: StorageAdapter,
+  opts?: { configDir?: string; defaultsText?: string },
+): PaletteStore {
+  return new PaletteStore(adapter, { configDir: CONFIG_DIR, ...opts });
+}
 
 const VALID_A = `version: 1
 palettes:
@@ -116,10 +124,13 @@ class FakeAdapter implements StorageAdapter {
 }
 
 describe("paths", () => {
-  it("defaults to .obsidian/palettes.yaml", () => {
-    const store = new PaletteStore(new FakeAdapter());
+  it("resolves configDir/palettes.yaml and vault root when configDir is empty", () => {
+    const store = makeStore(new FakeAdapter());
     expect(store.path).toBe(PATH);
     expect(store.backupPath).toBe(BACKUP_PATH);
+    const rootStore = new PaletteStore(new FakeAdapter());
+    expect(rootStore.path).toBe("palettes.yaml");
+    expect(rootStore.backupPath).toBe("palettes.yaml.bak");
   });
 
   it("strips trailing slashes and backslashes from configDir", () => {
@@ -137,7 +148,7 @@ describe("paths", () => {
 describe("load: missing", () => {
   it("reports missing with defaults and does not auto-create the file", async () => {
     const adapter = new FakeAdapter();
-    const store = new PaletteStore(adapter, { defaultsText: DEFAULTS });
+    const store = makeStore(adapter, { defaultsText: DEFAULTS });
 
     const state = await store.load();
 
@@ -152,7 +163,7 @@ describe("load: missing", () => {
 
   it("falls back to an empty snapshot when no defaultsText is given", async () => {
     const adapter = new FakeAdapter();
-    const store = new PaletteStore(adapter);
+    const store = makeStore(adapter);
 
     const state = await store.load();
 
@@ -162,7 +173,7 @@ describe("load: missing", () => {
 
   it("falls back to an empty snapshot when defaultsText is invalid", async () => {
     const adapter = new FakeAdapter();
-    const store = new PaletteStore(adapter, { defaultsText: "version: 2\npalettes: []\n" });
+    const store = makeStore(adapter, { defaultsText: "version: 2\npalettes: []\n" });
 
     const state = await store.load();
 
@@ -171,7 +182,7 @@ describe("load: missing", () => {
   });
 
   it("has missing state before load", () => {
-    const store = new PaletteStore(new FakeAdapter(), { defaultsText: DEFAULTS });
+    const store = makeStore(new FakeAdapter(), { defaultsText: DEFAULTS });
     expect(store.state.kind).toBe("missing");
     expect(store.snapshot.palettes.map((p) => p.id)).toEqual(["starter"]);
   });
@@ -180,7 +191,7 @@ describe("load: missing", () => {
 describe("load: valid, empty, corrupt, read error", () => {
   it("loads a valid file as ready with sourceText", async () => {
     const adapter = new FakeAdapter({ [PATH]: VALID_A });
-    const store = new PaletteStore(adapter);
+    const store = makeStore(adapter);
 
     const state = await store.load();
 
@@ -193,7 +204,7 @@ describe("load: valid, empty, corrupt, read error", () => {
 
   it("empty file becomes invalid and preserves the last valid snapshot", async () => {
     const adapter = new FakeAdapter({ [PATH]: VALID_A });
-    const store = new PaletteStore(adapter);
+    const store = makeStore(adapter);
     const ready = await store.load();
     expect(ready.kind).toBe("ready");
 
@@ -209,7 +220,7 @@ describe("load: valid, empty, corrupt, read error", () => {
 
   it("corrupt file becomes invalid and preserves the last valid snapshot", async () => {
     const adapter = new FakeAdapter({ [PATH]: VALID_A });
-    const store = new PaletteStore(adapter);
+    const store = makeStore(adapter);
     const ready = await store.load();
 
     adapter.setExternal(PATH, CORRUPT);
@@ -223,7 +234,7 @@ describe("load: valid, empty, corrupt, read error", () => {
 
   it("corrupt file on first load preserves the defaults snapshot", async () => {
     const adapter = new FakeAdapter({ [PATH]: CORRUPT });
-    const store = new PaletteStore(adapter, { defaultsText: DEFAULTS });
+    const store = makeStore(adapter, { defaultsText: DEFAULTS });
 
     const state = await store.load();
 
@@ -233,7 +244,7 @@ describe("load: valid, empty, corrupt, read error", () => {
 
   it("read error becomes invalid (never missing) and preserves last valid", async () => {
     const adapter = new FakeAdapter({ [PATH]: VALID_A });
-    const store = new PaletteStore(adapter);
+    const store = makeStore(adapter);
     const ready = await store.load();
     expect(ready.kind).toBe("ready");
 
@@ -254,7 +265,7 @@ describe("load: valid, empty, corrupt, read error", () => {
   it("read error on first load is invalid with the defaults snapshot, not missing", async () => {
     const adapter = new FakeAdapter({ [PATH]: VALID_A });
     adapter.readError = new Error("cannot read");
-    const store = new PaletteStore(adapter, { defaultsText: DEFAULTS });
+    const store = makeStore(adapter, { defaultsText: DEFAULTS });
 
     const state = await store.load();
 
@@ -266,7 +277,7 @@ describe("load: valid, empty, corrupt, read error", () => {
 
   it("file deleted after being ready loads as missing with defaults", async () => {
     const adapter = new FakeAdapter({ [PATH]: VALID_A });
-    const store = new PaletteStore(adapter, { defaultsText: DEFAULTS });
+    const store = makeStore(adapter, { defaultsText: DEFAULTS });
     await store.load();
 
     adapter.deleteExternal(PATH);
@@ -280,7 +291,7 @@ describe("load: valid, empty, corrupt, read error", () => {
 describe("initializeFile", () => {
   it("writes defaultsText, becomes ready, and notifies", async () => {
     const adapter = new FakeAdapter();
-    const store = new PaletteStore(adapter, { defaultsText: DEFAULTS });
+    const store = makeStore(adapter, { defaultsText: DEFAULTS });
     await store.load();
 
     const seen: StoreState[] = [];
@@ -299,7 +310,7 @@ describe("initializeFile", () => {
 
   it("refuses to overwrite an existing file", async () => {
     const adapter = new FakeAdapter({ [PATH]: VALID_A });
-    const store = new PaletteStore(adapter, { defaultsText: DEFAULTS });
+    const store = makeStore(adapter, { defaultsText: DEFAULTS });
     await store.load();
 
     await expect(store.initializeFile()).rejects.toThrow(/already exists/);
@@ -309,7 +320,7 @@ describe("initializeFile", () => {
 
   it("refuses a second initialize after a successful one", async () => {
     const adapter = new FakeAdapter();
-    const store = new PaletteStore(adapter, { defaultsText: DEFAULTS });
+    const store = makeStore(adapter, { defaultsText: DEFAULTS });
 
     await store.initializeFile();
     await expect(store.initializeFile()).rejects.toThrow(/already exists/);
@@ -318,7 +329,7 @@ describe("initializeFile", () => {
 
   it("throws when no defaultsText was provided and creates nothing", async () => {
     const adapter = new FakeAdapter();
-    const store = new PaletteStore(adapter);
+    const store = makeStore(adapter);
 
     await expect(store.initializeFile()).rejects.toThrow(/defaultsText/);
     expect(adapter.files.has(PATH)).toBe(false);
@@ -326,7 +337,7 @@ describe("initializeFile", () => {
 
   it("throws when defaultsText is invalid and creates nothing", async () => {
     const adapter = new FakeAdapter();
-    const store = new PaletteStore(adapter, {
+    const store = makeStore(adapter, {
       defaultsText: "version: 99\npalettes: []\n",
     });
 
@@ -339,7 +350,7 @@ describe("initializeFile", () => {
 describe("save", () => {
   it("writes .bak with previous text, processes the file, updates state and notifies", async () => {
     const adapter = new FakeAdapter({ [PATH]: VALID_A });
-    const store = new PaletteStore(adapter);
+    const store = makeStore(adapter);
     await store.load();
 
     const seen: StoreState[] = [];
@@ -377,7 +388,7 @@ describe("save", () => {
 
   it("after save, load of the saved file stays ready and identical", async () => {
     const adapter = new FakeAdapter({ [PATH]: VALID_A });
-    const store = new PaletteStore(adapter);
+    const store = makeStore(adapter);
     await store.load();
     const saved = await store.save(DRAFT_A_RENAMED);
 
@@ -390,7 +401,7 @@ describe("save", () => {
 
   it("is blocked when missing", async () => {
     const adapter = new FakeAdapter();
-    const store = new PaletteStore(adapter, { defaultsText: DEFAULTS });
+    const store = makeStore(adapter, { defaultsText: DEFAULTS });
     await store.load();
     expect(store.state.kind).toBe("missing");
 
@@ -402,7 +413,7 @@ describe("save", () => {
 
   it("is blocked when invalid", async () => {
     const adapter = new FakeAdapter({ [PATH]: CORRUPT });
-    const store = new PaletteStore(adapter, { defaultsText: DEFAULTS });
+    const store = makeStore(adapter, { defaultsText: DEFAULTS });
     await store.load();
     expect(store.state.kind).toBe("invalid");
 
@@ -414,7 +425,7 @@ describe("save", () => {
 
   it("throws PaletteConflictError on external change and refreshes state to disk content", async () => {
     const adapter = new FakeAdapter({ [PATH]: VALID_A });
-    const store = new PaletteStore(adapter);
+    const store = makeStore(adapter);
     await store.load();
 
     const seen: StoreState[] = [];
@@ -450,7 +461,7 @@ describe("save", () => {
 
   it("after a conflict, a fresh save against the refreshed text succeeds", async () => {
     const adapter = new FakeAdapter({ [PATH]: VALID_A });
-    const store = new PaletteStore(adapter);
+    const store = makeStore(adapter);
     await store.load();
 
     adapter.setExternal(PATH, VALID_B);
@@ -474,7 +485,7 @@ describe("save", () => {
 
   it("rejects an invalid draft without writing the file or the backup", async () => {
     const adapter = new FakeAdapter({ [PATH]: VALID_A });
-    const store = new PaletteStore(adapter);
+    const store = makeStore(adapter);
     await store.load();
 
     await expect(
@@ -496,10 +507,10 @@ describe("save", () => {
 describe("subscribe / dedupe / reloadIfChanged", () => {
   it("calls the subscriber immediately with the current state", async () => {
     const adapter = new FakeAdapter({ [PATH]: VALID_A });
-    const store = new PaletteStore(adapter);
+    const store = makeStore(adapter);
     await store.load();
 
-    const fn = vi.fn();
+    const fn = vi.fn<(state: StoreState) => void>();
     store.subscribe(fn);
 
     expect(fn).toHaveBeenCalledTimes(1);
@@ -509,7 +520,7 @@ describe("subscribe / dedupe / reloadIfChanged", () => {
 
   it("unsubscribe stops further notifications", async () => {
     const adapter = new FakeAdapter({ [PATH]: VALID_A });
-    const store = new PaletteStore(adapter);
+    const store = makeStore(adapter);
     await store.load();
 
     const fn = vi.fn();
@@ -526,7 +537,7 @@ describe("subscribe / dedupe / reloadIfChanged", () => {
 
   it("load does not notify when nothing changed (ready)", async () => {
     const adapter = new FakeAdapter({ [PATH]: VALID_A });
-    const store = new PaletteStore(adapter);
+    const store = makeStore(adapter);
     await store.load();
 
     const fn = vi.fn();
@@ -542,7 +553,7 @@ describe("subscribe / dedupe / reloadIfChanged", () => {
 
   it("load does not notify when still missing", async () => {
     const adapter = new FakeAdapter();
-    const store = new PaletteStore(adapter, { defaultsText: DEFAULTS });
+    const store = makeStore(adapter, { defaultsText: DEFAULTS });
     await store.load();
 
     const fn = vi.fn();
@@ -558,7 +569,7 @@ describe("subscribe / dedupe / reloadIfChanged", () => {
 
   it("load does not notify again for the same invalid result", async () => {
     const adapter = new FakeAdapter({ [PATH]: CORRUPT });
-    const store = new PaletteStore(adapter, { defaultsText: DEFAULTS });
+    const store = makeStore(adapter, { defaultsText: DEFAULTS });
     await store.load();
     expect(store.state.kind).toBe("invalid");
 
@@ -574,7 +585,7 @@ describe("subscribe / dedupe / reloadIfChanged", () => {
 
   it("notifies when the file changes externally, via load and reloadIfChanged", async () => {
     const adapter = new FakeAdapter({ [PATH]: VALID_A });
-    const store = new PaletteStore(adapter);
+    const store = makeStore(adapter);
     await store.load();
 
     const seen: StoreState[] = [];
@@ -594,7 +605,7 @@ describe("subscribe / dedupe / reloadIfChanged", () => {
 
   it("notifies on transition ready -> invalid -> ready", async () => {
     const adapter = new FakeAdapter({ [PATH]: VALID_A });
-    const store = new PaletteStore(adapter);
+    const store = makeStore(adapter);
     await store.load();
 
     const kinds: string[] = [];
@@ -611,7 +622,7 @@ describe("subscribe / dedupe / reloadIfChanged", () => {
 
   it("supports multiple subscribers independently", async () => {
     const adapter = new FakeAdapter({ [PATH]: VALID_A });
-    const store = new PaletteStore(adapter);
+    const store = makeStore(adapter);
     await store.load();
 
     const a = vi.fn();

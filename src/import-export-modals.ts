@@ -1,4 +1,4 @@
-import { Modal, Notice } from "obsidian";
+import { Modal, Notice, type App } from "obsidian";
 import {
   cloneSnapshot,
   slugifyId,
@@ -12,27 +12,27 @@ import {
   exportAsExcalidrawPalette,
   exportAsPythonDict,
 } from "./exporters";
-import { copyText } from "./palette-view";
+import { copyText } from "./clipboard";
 
 export interface ImportExportStoreLike {
   snapshot: PaletteSnapshot;
   state: { kind: string; snapshot: PaletteSnapshot };
-  save(draft: PaletteSnapshot): Promise<any>;
+  save(draft: PaletteSnapshot): Promise<unknown>;
+  subscribe?: (fn: () => void) => (() => void) | undefined;
 }
 
-type AnyStore = ImportExportStoreLike;
+interface ObsidianDomHelpers {
+  empty?: () => void;
+  addClass?: (cls: string) => void;
+}
 
 function clearElement(elm: HTMLElement): void {
-  const anyEl = elm as any;
-  if (typeof anyEl.empty === "function") {
-    anyEl.empty();
+  const helper = elm as HTMLElement & ObsidianDomHelpers;
+  if (typeof helper.empty === "function") {
+    helper.empty();
     return;
   }
-  if (typeof anyEl.replaceChildren === "function") {
-    anyEl.replaceChildren();
-    return;
-  }
-  elm.innerHTML = "";
+  elm.replaceChildren();
 }
 
 function addScopeClass(elm: HTMLElement): void {
@@ -41,10 +41,10 @@ function addScopeClass(elm: HTMLElement): void {
   } catch {
     // Ignore in non-DOM environments.
   }
-  const anyEl = elm as any;
-  if (typeof anyEl.addClass === "function") {
+  const helper = elm as HTMLElement & ObsidianDomHelpers;
+  if (typeof helper.addClass === "function") {
     try {
-      anyEl.addClass("color-palette-manager");
+      helper.addClass("color-palette-manager");
     } catch {
       // classList above already applied.
     }
@@ -76,21 +76,23 @@ function buttonEl(
 }
 
 export class ImportPaletteModal extends Modal {
-  private readonly store: AnyStore;
+  private readonly store: ImportExportStoreLike;
   private preview: ImportPreview | null = null;
   private unsubscribe: (() => void) | null = null;
 
-  constructor(app: any, store: AnyStore) {
+  constructor(app: App, store: ImportExportStoreLike) {
     super(app);
     this.store = store;
   }
 
   private snapshot(): PaletteSnapshot {
-    const store: any = this.store as any;
-    return (store?.snapshot ?? store?.state?.snapshot ?? {
-      version: 1,
-      palettes: [],
-    }) as PaletteSnapshot;
+    return (
+      this.store.snapshot ??
+      this.store.state?.snapshot ?? {
+        version: 1,
+        palettes: [],
+      }
+    );
   }
 
   onOpen(): void {
@@ -99,7 +101,7 @@ export class ImportPaletteModal extends Modal {
     addScopeClass(this.contentEl);
     this.setTitle("Import color palette");
 
-    const doc = this.contentEl.ownerDocument ?? document;
+    const doc = this.contentEl.ownerDocument ?? activeDocument;
     const el = makeEl(doc);
     clearElement(this.contentEl);
 
@@ -149,7 +151,7 @@ export class ImportPaletteModal extends Modal {
     this.contentEl.appendChild(newFields);
 
     targetSelect.addEventListener("change", () => {
-      newFields.style.display = targetSelect.value === "__new__" ? "" : "none";
+      newFields.classList.toggle("cpm-hidden", targetSelect.value !== "__new__");
     });
 
     const actions = el("div", "cpm-modal-actions");
@@ -172,10 +174,10 @@ export class ImportPaletteModal extends Modal {
         preview = parsePaletteImport(raw, existingIds);
       } catch (e) {
         preview = {
-          format: "unknown" as ImportPreview["format"],
+          format: "unknown",
           colors: [],
           skippedLines: 0,
-          warnings: [(e as Error)?.message ?? String(e)],
+          warnings: [e instanceof Error ? e.message : String(e)],
         };
       }
       this.preview = preview;
@@ -213,18 +215,16 @@ export class ImportPaletteModal extends Modal {
         previewEl.appendChild(span);
       }
 
-      const ready = (this.store as any)?.state?.kind === "ready";
+      const ready = this.store.state?.kind === "ready";
       importBtn.disabled = preview.colors.length < 1 || !ready;
     };
 
     textarea.addEventListener("input", updatePreview);
 
     // Re-evaluate the ready gate if the store state changes while open.
-    const maybeSubscribe = (this.store as any)?.subscribe;
-    if (typeof maybeSubscribe === "function") {
+    if (typeof this.store.subscribe === "function") {
       try {
-        this.unsubscribe =
-          maybeSubscribe.call(this.store, () => updatePreview()) ?? null;
+        this.unsubscribe = this.store.subscribe(() => updatePreview()) ?? null;
       } catch {
         this.unsubscribe = null;
       }
@@ -280,7 +280,7 @@ export class ImportPaletteModal extends Modal {
           this.close();
         } catch (e) {
           importBtn.disabled = false;
-          new Notice((e as Error)?.message ?? String(e));
+          new Notice(e instanceof Error ? e.message : String(e));
         }
       })();
     });
@@ -300,20 +300,22 @@ export class ImportPaletteModal extends Modal {
 }
 
 export class ExportPaletteModal extends Modal {
-  private readonly store: AnyStore;
+  private readonly store: ImportExportStoreLike;
   private unsubscribe: (() => void) | null = null;
 
-  constructor(app: any, store: AnyStore) {
+  constructor(app: App, store: ImportExportStoreLike) {
     super(app);
     this.store = store;
   }
 
   private snapshot(): PaletteSnapshot {
-    const store: any = this.store as any;
-    return (store?.snapshot ?? store?.state?.snapshot ?? {
-      version: 1,
-      palettes: [],
-    }) as PaletteSnapshot;
+    return (
+      this.store.snapshot ??
+      this.store.state?.snapshot ?? {
+        version: 1,
+        palettes: [],
+      }
+    );
   }
 
   onOpen(): void {
@@ -322,7 +324,7 @@ export class ExportPaletteModal extends Modal {
     addScopeClass(this.contentEl);
     this.setTitle("Export color palettes");
 
-    const doc = this.contentEl.ownerDocument ?? document;
+    const doc = this.contentEl.ownerDocument ?? activeDocument;
     const el = makeEl(doc);
     clearElement(this.contentEl);
 
@@ -358,11 +360,14 @@ export class ExportPaletteModal extends Modal {
     const previewEl = el("pre", "cpm-export-preview");
     this.contentEl.appendChild(previewEl);
 
-    const exporters: Record<string, (snapshot: PaletteSnapshot, paletteIds?: string[] | null) => string> = {
-      css: exportAsCss as any,
-      excalidraw: exportAsExcalidrawPalette as any,
-      tokens: exportAsDesignTokens as any,
-      python: exportAsPythonDict as any,
+    const exporters: Record<
+      string,
+      (snapshot: PaletteSnapshot, paletteIds?: string[] | null) => string
+    > = {
+      css: exportAsCss,
+      excalidraw: exportAsExcalidrawPalette,
+      tokens: exportAsDesignTokens,
+      python: exportAsPythonDict,
     };
 
     const updatePreview = () => {
@@ -370,20 +375,18 @@ export class ExportPaletteModal extends Modal {
       const paletteIds = paletteSelect.value ? [paletteSelect.value] : null;
       const fn = exporters[format] ?? exporters.css;
       try {
-        previewEl.textContent = String(fn(this.snapshot(), paletteIds));
+        previewEl.textContent = fn(this.snapshot(), paletteIds);
       } catch (e) {
-        previewEl.textContent = (e as Error)?.message ?? String(e);
+        previewEl.textContent = e instanceof Error ? e.message : String(e);
       }
     };
 
     paletteSelect.addEventListener("change", updatePreview);
     formatSelect.addEventListener("change", updatePreview);
 
-    const maybeSubscribe = (this.store as any)?.subscribe;
-    if (typeof maybeSubscribe === "function") {
+    if (typeof this.store.subscribe === "function") {
       try {
-        this.unsubscribe =
-          maybeSubscribe.call(this.store, () => updatePreview()) ?? null;
+        this.unsubscribe = this.store.subscribe(() => updatePreview()) ?? null;
       } catch {
         this.unsubscribe = null;
       }
@@ -393,7 +396,7 @@ export class ExportPaletteModal extends Modal {
     const copyBtn = buttonEl(doc, "Copy to clipboard", "cpm-export-copy");
     copyBtn.addEventListener("click", () => {
       void (async () => {
-        const ok = await copyText(previewEl.textContent ?? "");
+        const ok = await copyText(previewEl.textContent ?? "", doc);
         new Notice(
           ok ? "Copied export to clipboard." : "Could not copy export to clipboard.",
         );

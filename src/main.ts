@@ -1,4 +1,5 @@
 import { Notice, Plugin } from "obsidian";
+import type { EditorView } from "@codemirror/view";
 import defaultsYaml from "./defaults.yaml";
 import { compileCssVars } from "./palettes";
 import type { PaletteSnapshot } from "./palettes";
@@ -38,7 +39,7 @@ export default class ColorPaletteManagerPlugin extends Plugin {
   }
 
   private applyChipsVisibilityClass(enabled: boolean): void {
-    const docs = new Set<Document>([document, ...this.styleEls.keys()]);
+    const docs = new Set<Document>([window.document, ...this.styleEls.keys()]);
     for (const doc of docs) {
       try {
         doc.body?.classList.toggle("cpm-inline-chips-off", !enabled);
@@ -54,9 +55,12 @@ export default class ColorPaletteManagerPlugin extends Plugin {
       this.app.workspace.iterateAllLeaves((leaf) => {
         // Per-leaf guard: one dead editor must not abort the others.
         try {
-          const cm = (leaf.view as any)?.editor?.cm;
+          const view = leaf.view as unknown as {
+            editor?: { cm?: EditorView };
+          } | null;
+          const cm = view?.editor?.cm;
           if (cm && typeof cm.dispatch === "function") {
-            this.inlineChipsManager!.refresh(cm);
+            this.inlineChipsManager?.refresh(cm);
           }
         } catch {
           // Editor was destroyed mid-iteration; skip it.
@@ -70,12 +74,12 @@ export default class ColorPaletteManagerPlugin extends Plugin {
   private styleEls = new Map<Document, HTMLStyleElement>();
   private lastCssText = "";
   private unsubscribe: (() => void) | null = null;
-  private focusTimer: ReturnType<typeof setTimeout> | null = null;
+  private focusTimer: number | null = null;
   private restoreSettingHooks: (() => void) | null = null;
   private settingPopoutDoc: Document | null = null;
   private onFocus = (): void => {
-    if (this.focusTimer) clearTimeout(this.focusTimer);
-    this.focusTimer = setTimeout(() => {
+    if (this.focusTimer !== null) window.clearTimeout(this.focusTimer);
+    this.focusTimer = window.setTimeout(() => {
       void this.store.load();
     }, 300);
   };
@@ -99,7 +103,7 @@ export default class ColorPaletteManagerPlugin extends Plugin {
     });
     await this.store.load();
 
-    this.ensureStyleEl(document);
+    this.ensureStyleEl(window.document);
     this.applyChipsVisibilityClass(this.settings.inlineChips);
 
     this.unsubscribe = this.store.subscribe((state) => {
@@ -209,8 +213,9 @@ export default class ColorPaletteManagerPlugin extends Plugin {
   }
 
   private attachAllOpenWindows(): void {
-    const activeDoc = (globalThis as { activeDocument?: Document }).activeDocument;
-    if (activeDoc) this.bridge?.attachDocument(activeDoc);
+    if (typeof activeDocument !== "undefined") {
+      this.bridge?.attachDocument(activeDocument);
+    }
     this.attachSettingWindow();
     this.app.workspace.iterateAllLeaves((leaf) => {
       const leafDoc = leaf.view?.containerEl?.ownerDocument;
@@ -233,22 +238,30 @@ export default class ColorPaletteManagerPlugin extends Plugin {
   private attachSettingWindow(): void {
     const doc = this.getSettingPopoutDoc();
     if (!doc) return;
-    if (this.settingPopoutDoc && this.settingPopoutDoc !== doc && this.settingPopoutDoc !== document) {
+    const mainDoc = window.document;
+    if (this.settingPopoutDoc && this.settingPopoutDoc !== doc && this.settingPopoutDoc !== mainDoc) {
       this.bridge?.detachDocument(this.settingPopoutDoc);
     }
-    this.settingPopoutDoc = doc !== document ? doc : null;
+    this.settingPopoutDoc = doc !== mainDoc ? doc : null;
     this.ensureStyleEl(doc);
     this.bridge?.attachDocument(doc);
   }
 
   private detachSettingWindow(): void {
-    if (this.settingPopoutDoc && this.settingPopoutDoc !== document) {
+    if (this.settingPopoutDoc && this.settingPopoutDoc !== window.document) {
       this.bridge?.detachDocument(this.settingPopoutDoc);
       this.removeStyleEl(this.settingPopoutDoc);
     }
     this.settingPopoutDoc = null;
   }
 
+  /**
+   * Reversible wrapper around `app.setting.onOpen`/`onClose`.
+   * Obsidian 1.15 detached Settings popout windows do not emit
+   * `workspace.on("window-open")`, so without this hook the live CSS variables
+   * and Style Settings swatch tray would never attach to a detached Settings
+   * window. Both original methods are restored in `onunload()`.
+   */
   private installSettingWindowHooks(): void {
     const setting = (
       this.app as unknown as {
@@ -263,15 +276,16 @@ export default class ColorPaletteManagerPlugin extends Plugin {
     }
     const origOnOpen = setting.onOpen;
     const origOnClose = setting.onClose;
-    const plugin = this;
+    const attachSetting = (): void => this.attachSettingWindow();
+    const detachSetting = (): void => this.detachSettingWindow();
 
     const wrappedOnOpen = function (this: unknown, ...args: unknown[]) {
       const result = origOnOpen.apply(this, args);
-      plugin.attachSettingWindow();
+      attachSetting();
       return result;
     };
     const wrappedOnClose = function (this: unknown, ...args: unknown[]) {
-      plugin.detachSettingWindow();
+      detachSetting();
       return origOnClose.apply(this, args);
     };
 
@@ -311,7 +325,7 @@ export default class ColorPaletteManagerPlugin extends Plugin {
 
   onunload(): void {
     window.removeEventListener("focus", this.onFocus);
-    if (this.focusTimer) clearTimeout(this.focusTimer);
+    if (this.focusTimer !== null) window.clearTimeout(this.focusTimer);
     this.restoreSettingHooks?.();
     this.restoreSettingHooks = null;
     this.settingPopoutDoc = null;

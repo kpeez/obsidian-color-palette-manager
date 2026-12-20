@@ -1,4 +1,11 @@
-import { Notice, PluginSettingTab } from "obsidian";
+import {
+  Notice,
+  PluginSettingTab,
+  Setting,
+  type App,
+  type Plugin,
+  type SettingDefinitionItem,
+} from "obsidian";
 import {
   cloneSnapshot,
   cssVarFor,
@@ -10,24 +17,44 @@ import {
 } from "./palettes";
 import { ExportPaletteModal, ImportPaletteModal } from "./import-export-modals";
 
+export type PaletteStoreStateLike =
+  | { kind: "missing"; snapshot: PaletteSnapshot }
+  | { kind: "ready"; snapshot: PaletteSnapshot; sourceText: string }
+  | { kind: "invalid"; snapshot: PaletteSnapshot; issues: readonly string[] };
+
 export interface PaletteStoreLike {
-  state:
-    | { kind: "missing"; snapshot: PaletteSnapshot }
-    | { kind: "ready"; snapshot: PaletteSnapshot; sourceText: string }
-    | { kind: "invalid"; snapshot: PaletteSnapshot; issues: readonly string[] };
+  state: PaletteStoreStateLike;
   snapshot: PaletteSnapshot;
   path: string;
-  subscribe(fn: (s: any) => void): () => void;
-  load(): Promise<any>;
-  initializeFile(): Promise<any>;
-  save(draft: PaletteDraft): Promise<any>;
+  subscribe(fn: (s: PaletteStoreStateLike) => void): () => void;
+  load(): Promise<unknown>;
+  initializeFile(): Promise<unknown>;
+  save(draft: PaletteDraft): Promise<unknown>;
+}
+
+export interface PalettePluginLike extends Plugin {
+  settings?: { inlineChips?: boolean };
+  persistSettings?: () => Promise<void>;
+  onInlineChipsChange?: (enabled: boolean) => void;
+}
+
+interface ObsidianDomHelpers {
+  empty?: () => void;
+  addClass?: (cls: string) => void;
 }
 
 export function isConflictError(err: unknown): boolean {
-  const e = err as any;
+  const errObj =
+    typeof err === "object" && err !== null
+      ? (err as { name?: unknown; message?: unknown })
+      : null;
   const message =
-    typeof err === "string" ? err : typeof e?.message === "string" ? e.message : "";
-  return e?.name === "PaletteConflictError" || /changed on disk/i.test(message);
+    typeof err === "string"
+      ? err
+      : typeof errObj?.message === "string"
+        ? errObj.message
+        : "";
+  return errObj?.name === "PaletteConflictError" || /changed on disk/i.test(message);
 }
 
 export function moveItem<T>(arr: T[], index: number, dir: -1 | 1): T[] {
@@ -45,30 +72,26 @@ export function draftFromSnapshot(snapshot: PaletteSnapshot): PaletteDraft {
   return cloneSnapshot(snapshot);
 }
 
-function clearElement(el: HTMLElement): void {
-  const anyEl = el as any;
-  if (typeof anyEl.empty === "function") {
-    anyEl.empty();
+function clearElement(elm: HTMLElement): void {
+  const helper = elm as HTMLElement & ObsidianDomHelpers;
+  if (typeof helper.empty === "function") {
+    helper.empty();
     return;
   }
-  if (typeof anyEl.replaceChildren === "function") {
-    anyEl.replaceChildren();
-    return;
-  }
-  el.innerHTML = "";
+  elm.replaceChildren();
 }
 
-function addScopeClass(el: HTMLElement): void {
-  const anyEl = el as any;
-  if (typeof anyEl.addClass === "function") {
+function addScopeClass(elm: HTMLElement): void {
+  const helper = elm as HTMLElement & ObsidianDomHelpers;
+  if (typeof helper.addClass === "function") {
     try {
-      anyEl.addClass("color-palette-manager");
+      helper.addClass("color-palette-manager");
     } catch {
       // Fall through to classList below.
     }
   }
   try {
-    el.classList?.add("color-palette-manager");
+    elm.classList?.add("color-palette-manager");
   } catch {
     // Ignore in non-DOM environments.
   }
@@ -81,7 +104,7 @@ function el<K extends keyof HTMLElementTagNameMap>(
   className?: string,
   text?: string,
 ): HTMLElementTagNameMap[K] {
-  const doc = renderDoc ?? document;
+  const doc = renderDoc ?? activeDocument;
   const node = doc.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
@@ -115,7 +138,7 @@ function textInput(
 
 export class PaletteSettingsTab extends PluginSettingTab {
   store: PaletteStoreLike;
-  private pluginArg: any;
+  private pluginArg: PalettePluginLike;
   draft: PaletteDraft | null = null;
   unsubscribe: (() => void) | null = null;
   _visible = false;
@@ -128,6 +151,22 @@ export class PaletteSettingsTab extends PluginSettingTab {
     string,
     { name: string; hex: string; picker: string }
   >();
+  private openPaletteIds: Set<string> | null = null;
+
+  constructor(app: App, plugin: PalettePluginLike, store: PaletteStoreLike) {
+    super(app, plugin);
+    this.pluginArg = plugin;
+    this.store = store;
+  }
+
+  /**
+   * Return no declarative definitions so Obsidian 1.13+ falls back to `display()`,
+   * which renders the interactive YAML palette editor consistently across
+   * Obsidian 1.6+.
+   */
+  getSettingDefinitions(): SettingDefinitionItem[] {
+    return [];
+  }
 
   private isOwnEcho(storeJson: string): boolean {
     return (
@@ -135,21 +174,14 @@ export class PaletteSettingsTab extends PluginSettingTab {
       this.pendingPersistedJsons.has(storeJson)
     );
   }
-  private openPaletteIds: Set<string> | null = null;
 
-  constructor(app: any, plugin: any, store: PaletteStoreLike) {
-    super(app, plugin);
-    this.pluginArg = plugin;
-    this.store = store;
-  }
-
-  private pluginObject(): any {
-    return (this as any).plugin ?? this.pluginArg ?? null;
+  private pluginObject(): PalettePluginLike | null {
+    return this.pluginArg ?? null;
   }
 
   display(): void {
     this._visible = true;
-    const container = this.containerEl as unknown as HTMLElement;
+    const container = this.containerEl;
     if (container) {
       clearElement(container);
       addScopeClass(container);
@@ -162,9 +194,10 @@ export class PaletteSettingsTab extends PluginSettingTab {
     this.unsubscribe = null;
     if (typeof this.store?.subscribe === "function") {
       try {
-        this.unsubscribe = this.store.subscribe(() => {
-          this.onStoreChange();
-        }) ?? null;
+        this.unsubscribe =
+          this.store.subscribe(() => {
+            this.onStoreChange();
+          }) ?? null;
       } catch {
         this.unsubscribe = null;
       }
@@ -186,16 +219,18 @@ export class PaletteSettingsTab extends PluginSettingTab {
   }
 
   private storeSnapshot(): PaletteSnapshot {
-    const store: any = this.store as any;
     return (
-      store?.snapshot ??
-      store?.state?.snapshot ?? { version: 1, palettes: [] }
-    ) as PaletteSnapshot;
+      this.store?.snapshot ??
+      this.store?.state?.snapshot ?? { version: 1, palettes: [] }
+    );
   }
 
   private storePath(): string {
-    const path = (this.store as any)?.path;
-    return typeof path === "string" && path ? path : ".obsidian/palettes.yaml";
+    if (typeof this.store?.path === "string" && this.store.path) {
+      return this.store.path;
+    }
+    const configDir = this.app?.vault?.configDir;
+    return configDir ? `${configDir}/palettes.yaml` : "palettes.yaml";
   }
 
   private onStoreChange(): void {
@@ -256,7 +291,7 @@ export class PaletteSettingsTab extends PluginSettingTab {
         this.render();
       } else {
         // Keep the draft so in-progress edits survive a validation error.
-        new Notice((e as Error)?.message ?? String(e));
+        new Notice(e instanceof Error ? e.message : String(e));
       }
     } finally {
       this.pendingPersistedJsons.delete(persistedJson);
@@ -270,11 +305,11 @@ export class PaletteSettingsTab extends PluginSettingTab {
   private renderTopControls(): HTMLElement {
     const controls = el("div", "cpm-settings-controls");
 
-    const pluginAny = this.pluginObject();
+    const plugin = this.pluginObject();
     const toggleRow = el("label", "cpm-inline-chips-toggle-row");
     const toggle = el("input", "cpm-inline-chips-toggle");
     toggle.type = "checkbox";
-    toggle.checked = pluginAny?.settings?.inlineChips ?? true;
+    toggle.checked = plugin?.settings?.inlineChips ?? true;
     toggle.addEventListener("change", () => {
       const value = toggle.checked;
       const p = this.pluginObject();
@@ -298,7 +333,9 @@ export class PaletteSettingsTab extends PluginSettingTab {
         }
       }
     });
-    toggleRow.appendChild(el("span", "cpm-inline-chips-label", "Inline color chips in notes"));
+    toggleRow.appendChild(
+      el("span", "cpm-inline-chips-label", "Inline color chips in notes"),
+    );
     toggleRow.appendChild(toggle);
     controls.appendChild(toggleRow);
 
@@ -309,8 +346,9 @@ export class PaletteSettingsTab extends PluginSettingTab {
     filter.value = this.filterText ?? "";
     filter.addEventListener("input", () => {
       this.filterText = filter.value;
-      const containerEl = this.containerEl as unknown as HTMLElement;
-      const palettesWrap = containerEl?.querySelector<HTMLElement>(".cpm-palettes");
+      const palettesWrap = this.containerEl?.querySelector<HTMLElement>(
+        ".cpm-palettes",
+      );
       if (palettesWrap) {
         clearElement(palettesWrap);
         this.renderPaletteList(palettesWrap);
@@ -364,8 +402,7 @@ export class PaletteSettingsTab extends PluginSettingTab {
   }
 
   private renderPaletteList(palettesWrap: HTMLElement): void {
-    const state: any = (this.store as any)?.state;
-    const kind: string = typeof state?.kind === "string" ? state.kind : "ready";
+    const kind = this.store?.state?.kind ?? "ready";
     const editable = kind === "ready";
     const source: PaletteSnapshot = editable ? this.ensureDraft() : this.storeSnapshot();
     if (this.openPaletteIds === null) {
@@ -407,9 +444,9 @@ export class PaletteSettingsTab extends PluginSettingTab {
   }
 
   render(): void {
-    const container = this.containerEl as unknown as HTMLElement;
+    const container = this.containerEl;
     if (!container) return;
-    renderDoc = container.ownerDocument ?? document;
+    renderDoc = container.ownerDocument ?? activeDocument;
     // Preserve filter focus/caret across a full rebuild (e.g. a store
     // notification while the user is typing in the filter).
     const activeFilter = container.querySelector<HTMLInputElement>(
@@ -422,8 +459,8 @@ export class PaletteSettingsTab extends PluginSettingTab {
     clearElement(container);
     addScopeClass(container);
 
-    const state: any = (this.store as any)?.state;
-    const kind: string = typeof state?.kind === "string" ? state.kind : "ready";
+    const state = this.store?.state;
+    const kind = state?.kind ?? "ready";
     const editable = kind === "ready";
     const snapshot = this.storeSnapshot();
     let source: PaletteSnapshot;
@@ -434,8 +471,6 @@ export class PaletteSettingsTab extends PluginSettingTab {
       this.lastPersistedJson = null;
       source = snapshot;
     }
-
-    container.appendChild(el("h2", undefined, "Color Palette Manager"));
 
     container.appendChild(this.renderTopControls());
 
@@ -460,7 +495,7 @@ export class PaletteSettingsTab extends PluginSettingTab {
             new Notice("Created palettes.yaml with bundled defaults.");
             if (this._visible) this.render();
           } catch (e) {
-            new Notice((e as Error)?.message ?? String(e));
+            new Notice(e instanceof Error ? e.message : String(e));
             if (this._visible) this.render();
           }
         })();
@@ -474,13 +509,13 @@ export class PaletteSettingsTab extends PluginSettingTab {
       banner.appendChild(createBtn);
       banner.appendChild(reloadBtn);
       container.appendChild(banner);
-    } else if (kind === "invalid") {
+    } else if (state?.kind === "invalid") {
       const banner = el("div", "cpm-banner cpm-banner-error");
       banner.setAttribute("role", "alert");
-      banner.appendChild(
-        el("h3", "cpm-banner-heading", "palettes.yaml is invalid — editing disabled"),
-      );
-      const issues: readonly string[] = Array.isArray(state?.issues)
+      new Setting(banner)
+        .setName("Invalid palettes.yaml — editing disabled")
+        .setHeading();
+      const issues: readonly string[] = Array.isArray(state.issues)
         ? state.issues
         : [];
       if (issues.length > 0) {
@@ -513,13 +548,13 @@ export class PaletteSettingsTab extends PluginSettingTab {
         className: "cpm-import-button",
       });
       importBtn.addEventListener("click", () => {
-        new ImportPaletteModal(this.app, this.store as any).open();
+        new ImportPaletteModal(this.app, this.store).open();
       });
       const exportBtn = buttonEl("Export…", {
         className: "cpm-export-button",
       });
       exportBtn.addEventListener("click", () => {
-        new ExportPaletteModal(this.app, this.store as any).open();
+        new ExportPaletteModal(this.app, this.store).open();
       });
       const reloadBtn = buttonEl("Reload", { className: "cpm-reload-button" });
       reloadBtn.addEventListener("click", () => {
@@ -531,6 +566,8 @@ export class PaletteSettingsTab extends PluginSettingTab {
       banner.appendChild(actions);
       container.appendChild(banner);
     }
+
+    new Setting(container).setName("Palettes").setHeading();
 
     if (editable) {
       container.appendChild(this.renderAddPaletteForm());
@@ -568,7 +605,7 @@ export class PaletteSettingsTab extends PluginSettingTab {
         await this.store.load();
       }
     } catch (e) {
-      new Notice((e as Error)?.message ?? String(e));
+      new Notice(e instanceof Error ? e.message : String(e));
     }
     if (this._visible) this.render();
   }
@@ -680,21 +717,21 @@ export class PaletteSettingsTab extends PluginSettingTab {
       disabled: !editable,
     });
     let armedPaletteDelete = false;
-    let armPaletteTimer: ReturnType<typeof setTimeout> | null = null;
+    let armPaletteTimer: number | null = null;
     deleteBtn.addEventListener("click", () => {
       if (!editable) return;
       if (!armedPaletteDelete) {
         armedPaletteDelete = true;
         deleteBtn.textContent = "Confirm delete?";
         deleteBtn.classList.add("mod-warning");
-        armPaletteTimer = setTimeout(() => {
+        armPaletteTimer = window.setTimeout(() => {
           armedPaletteDelete = false;
           deleteBtn.textContent = "Delete palette";
           deleteBtn.classList.remove("mod-warning");
         }, 3000);
         return;
       }
-      if (armPaletteTimer) clearTimeout(armPaletteTimer);
+      if (armPaletteTimer !== null) window.clearTimeout(armPaletteTimer);
       const draft = this.ensureDraft();
       draft.palettes.splice(paletteIndex, 1);
       this.openPaletteIds?.delete(palette.id);
@@ -726,7 +763,7 @@ export class PaletteSettingsTab extends PluginSettingTab {
         el(
           "p",
           "cpm-hint",
-          "Rename freely — the id (and CSS variable) stays fixed.",
+          "Rename freely — the ID (and CSS variable) stays fixed.",
         ),
       );
     }
@@ -787,7 +824,7 @@ export class PaletteSettingsTab extends PluginSettingTab {
       try {
         hex = normalizeHex(hexInput.value);
       } catch (e) {
-        new Notice((e as Error)?.message ?? String(e));
+        new Notice(e instanceof Error ? e.message : String(e));
         return;
       }
       const draft = this.ensureDraft();
@@ -864,7 +901,7 @@ export class PaletteSettingsTab extends PluginSettingTab {
         try {
           normalized = normalizeHex(hexInput.value);
         } catch (e) {
-          new Notice((e as Error)?.message ?? String(e));
+          new Notice(e instanceof Error ? e.message : String(e));
           this.render();
           return;
         }
@@ -925,21 +962,21 @@ export class PaletteSettingsTab extends PluginSettingTab {
       disabled: !editable,
     });
     let armedColorDelete = false;
-    let armColorTimer: ReturnType<typeof setTimeout> | null = null;
+    let armColorTimer: number | null = null;
     deleteBtn.addEventListener("click", () => {
       if (!editable) return;
       if (!armedColorDelete) {
         armedColorDelete = true;
         deleteBtn.textContent = "Confirm?";
         deleteBtn.classList.add("mod-warning");
-        armColorTimer = setTimeout(() => {
+        armColorTimer = window.setTimeout(() => {
           armedColorDelete = false;
           deleteBtn.textContent = "Delete";
           deleteBtn.classList.remove("mod-warning");
         }, 3000);
         return;
       }
-      if (armColorTimer) clearTimeout(armColorTimer);
+      if (armColorTimer !== null) window.clearTimeout(armColorTimer);
       const draft = this.ensureDraft();
       const draftPalette = draft.palettes[paletteIndex];
       if (!draftPalette) return;

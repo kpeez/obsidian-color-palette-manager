@@ -1,5 +1,6 @@
 import { Menu, Notice } from "obsidian";
 import { cssVarFor, type PaletteSnapshot } from "./palettes";
+import { copyText } from "./clipboard";
 
 export interface SnapshotSource {
   snapshot: PaletteSnapshot;
@@ -220,7 +221,7 @@ export function readActiveHex(
     // fall through to current-color
   }
   const colorEls = [
-    appEl.querySelector(".pcr-current-color") as HTMLElement | null,
+    appEl.querySelector<HTMLElement>(".pcr-current-color"),
     (buttonEl as HTMLElement | null) ?? null,
   ];
   for (const el of colorEls) {
@@ -254,39 +255,7 @@ export async function copyTrayText(
   text: string,
   doc?: Document,
 ): Promise<boolean> {
-  try {
-    if (
-      typeof navigator !== "undefined" &&
-      navigator.clipboard?.writeText
-    ) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // Fall through to the textarea fallback.
-  }
-  try {
-    const ownerDoc = doc ?? globalThis.document;
-    if (!ownerDoc) return false;
-    const textarea = ownerDoc.createElement("textarea");
-    textarea.value = text;
-    textarea.setAttribute("readonly", "");
-    textarea.style.position = "fixed";
-    textarea.style.opacity = "0";
-    ownerDoc.body.appendChild(textarea);
-    try {
-      textarea.select();
-      return typeof ownerDoc.execCommand === "function"
-        ? ownerDoc.execCommand("copy")
-        : false;
-    } catch {
-      return false;
-    } finally {
-      textarea.remove();
-    }
-  } catch {
-    return false;
-  }
+  return copyText(text, doc);
 }
 
 function computedStyleOf(el: Element): CSSStyleDeclaration | null {
@@ -295,8 +264,8 @@ function computedStyleOf(el: Element): CSSStyleDeclaration | null {
     if (view && typeof view.getComputedStyle === "function") {
       return view.getComputedStyle(el);
     }
-    if (typeof globalThis.getComputedStyle === "function") {
-      return globalThis.getComputedStyle(el);
+    if (typeof window.getComputedStyle === "function") {
+      return window.getComputedStyle(el);
     }
   } catch {
     return null;
@@ -439,16 +408,6 @@ export function applySwatch(
   return true;
 }
 
-function defaultSchedule(cb: () => void): void {
-  const raf = (globalThis as { requestAnimationFrame?: unknown })
-    .requestAnimationFrame;
-  if (typeof raf === "function") {
-    (raf as (cb: () => void) => void)(cb);
-    return;
-  }
-  setTimeout(cb, 0);
-}
-
 export function resolvePickrApp(doc: Document, button: Element): Element | null {
   const scope: ParentNode & Element =
     button.closest(".style-settings-container") ?? (doc as unknown as Element);
@@ -502,16 +461,12 @@ export class StyleSettingsBridge {
     },
   ) {
     this.store = store;
-    this.defaultDoc = opts?.document ?? globalThis.document;
+    this.defaultDoc = opts?.document ?? activeDocument;
     this.scheduleFn = opts?.schedule
       ? (cb) => opts.schedule!(cb)
       : (cb, doc) => {
-          const st = doc?.defaultView?.setTimeout;
-          if (typeof st === "function") {
-            st.call(doc!.defaultView, cb, 0);
-            return;
-          }
-          setTimeout(cb, 0);
+          const win = doc?.defaultView ?? window;
+          win.setTimeout(cb, 0);
         };
   }
 
@@ -718,15 +673,15 @@ export class StyleSettingsBridge {
       onSearchKeydown: (event: Event) => {
         const key = (event as KeyboardEvent).key;
         if (key === "Enter") {
-          const first = nodes.gridEl.querySelector(
+          const first = nodes.gridEl.querySelector<HTMLElement>(
             "button.cpm-swatch",
-          ) as HTMLElement | null;
+          );
           const hex = first?.dataset.hex;
           if (!first || !hex) return;
           event.preventDefault();
           event.stopPropagation();
           const appEl =
-            (first.closest(".pcr-app") as Element | null) ??
+            first.closest(".pcr-app") ??
             doc.querySelector(".pcr-app.visible");
           if (!appEl) {
             defaultNotice(APPLY_FAILURE);
@@ -764,7 +719,7 @@ export class StyleSettingsBridge {
         const hex = swatch?.dataset.hex;
         if (!swatch || !hex) return;
         const appEl =
-          (swatch.closest(".pcr-app") as Element | null) ??
+          swatch.closest(".pcr-app") ??
           doc.querySelector(".pcr-app.visible");
         if (!appEl) {
           defaultNotice(APPLY_FAILURE);

@@ -1,4 +1,10 @@
-import { MarkdownRenderChild, Menu, Notice } from "obsidian";
+import {
+  MarkdownRenderChild,
+  Menu,
+  Notice,
+  type MarkdownPostProcessorContext,
+  type Plugin,
+} from "obsidian";
 import {
   cssVarFor,
   parsePaletteViewQuery,
@@ -7,6 +13,9 @@ import {
 } from "./palettes";
 import { contrastRatio, wcagGrade } from "./contrast";
 import { exportAsCss } from "./exporters";
+import { copyText } from "./clipboard";
+
+export { copyText };
 
 export interface PaletteStoreLike {
   snapshot: PaletteSnapshot;
@@ -22,46 +31,6 @@ export function filterPalettes(
   if (paletteIds === null) return [...snapshot.palettes];
   const wanted = new Set(paletteIds);
   return snapshot.palettes.filter((palette) => wanted.has(palette.id));
-}
-
-export async function copyText(
-  text: string,
-  ownerDoc?: Document,
-): Promise<boolean> {
-  try {
-    if (
-      typeof navigator !== "undefined" &&
-      navigator.clipboard?.writeText
-    ) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // Fall through to the textarea fallback.
-  }
-  try {
-    const doc =
-      ownerDoc ?? (typeof document !== "undefined" ? document : null);
-    if (!doc) return false;
-    const textarea = doc.createElement("textarea");
-    textarea.value = text;
-    textarea.setAttribute("readonly", "");
-    textarea.style.position = "fixed";
-    textarea.style.opacity = "0";
-    doc.body.appendChild(textarea);
-    try {
-      textarea.select();
-      return typeof document.execCommand === "function"
-        ? document.execCommand("copy")
-        : false;
-    } catch {
-      return false;
-    } finally {
-      textarea.remove();
-    }
-  } catch {
-    return false;
-  }
 }
 
 async function copyWithNotice(
@@ -92,13 +61,13 @@ function isSafeHttpUrl(value: string): boolean {
 }
 
 function showCopiedBadge(container: HTMLElement, text: string): void {
-  const doc = container.ownerDocument ?? document;
+  const doc = container.ownerDocument ?? activeDocument;
   container.querySelector(".cpm-copied-badge")?.remove();
   const badge = doc.createElement("span");
   badge.className = "cpm-copied-badge";
   badge.textContent = text;
   container.appendChild(badge);
-  setTimeout(() => {
+  window.setTimeout(() => {
     badge.remove();
   }, 1200);
 }
@@ -164,7 +133,7 @@ export class PaletteViewChild extends MarkdownRenderChild {
   render(): void {
     const host = this.containerEl;
     host.replaceChildren();
-    const doc = host.ownerDocument ?? document;
+    const doc = host.ownerDocument ?? activeDocument;
     const wrapper = doc.createElement("div");
     wrapper.className = "color-palette-manager palette-view";
     host.appendChild(wrapper);
@@ -373,9 +342,7 @@ export class PaletteViewChild extends MarkdownRenderChild {
 }
 
 export function registerPaletteView(
-  plugin: {
-    registerMarkdownCodeBlockProcessor(lang: string, fn: any): any;
-  },
+  plugin: Pick<Plugin, "registerMarkdownCodeBlockProcessor">,
   store: PaletteStoreLike,
 ): void {
   plugin.registerMarkdownCodeBlockProcessor(
@@ -383,7 +350,7 @@ export function registerPaletteView(
     (
       source: string,
       el: HTMLElement,
-      ctx: { addChild(child: MarkdownRenderChild): void },
+      ctx: MarkdownPostProcessorContext,
     ) => {
       ctx.addChild(new PaletteViewChild(el, source, store));
     },

@@ -38,7 +38,7 @@ function tryNormalizeHexToken(token: string): string | null {
   return null;
 }
 
-function isValidHexString(value: unknown): value is string {
+function isValidHexString(value: unknown): boolean {
   return typeof value === "string" && tryNormalizeHexToken(value) !== null;
 }
 

@@ -5,7 +5,8 @@ import type { StorageAdapter } from "../src/store";
 import { PaletteViewChild } from "../src/palette-view";
 import { ColorPickerModal, buildColorChoices } from "../src/color-modal";
 import { PaletteSettingsTab } from "../src/settings-tab";
-import { Notice } from "obsidian";
+import { Notice, type App } from "obsidian";
+import type { PalettePluginLike } from "../src/settings-tab";
 import type { PaletteSnapshot } from "../src/palettes";
 
 const SNAPSHOT: PaletteSnapshot = {
@@ -91,7 +92,7 @@ describe("review fixes: store serialization", () => {
   it("serializes overlapping saves without a false conflict", async () => {
     const initial = `version: 1\npalettes:\n  - id: alpha\n    name: Alpha\n    colors: [{id: red, name: Red, hex: "#FF0000"}]\n`;
     const adapter = new SlowAdapter({ ".obsidian/palettes.yaml": initial });
-    const store = new PaletteStore(adapter);
+    const store = new PaletteStore(adapter, { configDir: ".obsidian" });
     await store.load();
 
     const draft1 = {
@@ -131,7 +132,7 @@ describe("review fixes: palette-view and modal", () => {
       configurable: true,
     });
     const el = document.createElement("div");
-    const child = new PaletteViewChild(el, "palettes: [personal]", fakeStore() as never);
+    const child = new PaletteViewChild(el, "palettes: [personal]", fakeStore());
     child.onload();
     expect(el.textContent).toContain("Klein blue");
     expect(el.textContent).toContain("#002FA7");
@@ -146,14 +147,14 @@ describe("review fixes: palette-view and modal", () => {
 
   it("shows an error for unknown palettes", () => {
     const el = document.createElement("div");
-    const child = new PaletteViewChild(el, "palettes: [nope]", fakeStore() as never);
+    const child = new PaletteViewChild(el, "palettes: [nope]", fakeStore());
     child.onload();
     expect(el.textContent).toContain("Unknown palette");
     expect(el.textContent).toContain("nope");
   });
 
   it("modal carries the scoped class and builds choices", () => {
-    const modal = new ColorPickerModal({}, fakeStore() as never, "hex");
+    const modal = new ColorPickerModal({} as App, fakeStore(), "hex");
     const choices = buildColorChoices(SNAPSHOT);
     expect(choices).toHaveLength(1);
     expect(choices[0].cssVar).toBe("--palette-personal-klein-blue");
@@ -176,7 +177,7 @@ describe("review fixes: palette-view and modal", () => {
       configurable: true,
     });
     const el = document.createElement("div");
-    const child = new PaletteViewChild(el, "", fakeStore() as never);
+    const child = new PaletteViewChild(el, "", fakeStore());
     child.onload();
     const swatch = el.querySelector(".cpm-view-swatch");
     swatch!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -190,10 +191,10 @@ describe("independent review fixes: settings tab", () => {
   it("persists native color picker changes after drag input followed by change", async () => {
     const initial = `version: 1\npalettes:\n  - id: personal\n    name: Personal\n    colors:\n      - id: klein-blue\n        name: Klein blue\n        hex: "#002FA7"\n`;
     const adapter = new SlowAdapter({ ".obsidian/palettes.yaml": initial });
-    const store = new PaletteStore(adapter);
+    const store = new PaletteStore(adapter, { configDir: ".obsidian" });
     await store.load();
 
-    const tab = new PaletteSettingsTab({}, {}, store);
+    const tab = new PaletteSettingsTab({} as App, {} as PalettePluginLike, store);
     tab.containerEl = document.createElement("div");
     tab.display();
 
@@ -211,11 +212,11 @@ describe("independent review fixes: settings tab", () => {
   it("requires two clicks for inline color deletion and reloads on display", async () => {
     const initial = `version: 1\npalettes:\n  - id: personal\n    name: Personal\n    colors:\n      - id: klein-blue\n        name: Klein blue\n        hex: "#002FA7"\n      - id: meta-blue\n        name: Meta blue\n        hex: "#0081FB"\n`;
     const adapter = new SlowAdapter({ ".obsidian/palettes.yaml": initial });
-    const store = new PaletteStore(adapter);
+    const store = new PaletteStore(adapter, { configDir: ".obsidian" });
     await store.load();
     const loadSpy = vi.spyOn(store, "load");
 
-    const tab = new PaletteSettingsTab({}, {}, store);
+    const tab = new PaletteSettingsTab({} as App, {} as PalettePluginLike, store);
     tab.containerEl = document.createElement("div");
     tab.display();
     expect(loadSpy).toHaveBeenCalledTimes(1);

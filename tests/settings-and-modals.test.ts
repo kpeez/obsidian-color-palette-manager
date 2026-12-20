@@ -1,11 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PaletteSettingsTab } from "../src/settings-tab";
+import {
+  PaletteSettingsTab,
+  type PalettePluginLike,
+  type PaletteStoreLike,
+  type PaletteStoreStateLike,
+} from "../src/settings-tab";
 import {
   ExportPaletteModal,
   ImportPaletteModal,
 } from "../src/import-export-modals";
 import type { PaletteSnapshot } from "../src/palettes";
-import { Notice } from "obsidian";
+import { Notice, type App } from "obsidian";
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -31,32 +36,36 @@ const baseSnapshot = (): PaletteSnapshot => ({
   ],
 });
 
-function fakeStore(snapshot: PaletteSnapshot) {
-  const store: any = {
+interface MockStore extends PaletteStoreLike {
+  save: ReturnType<typeof vi.fn<(draft: PaletteSnapshot) => Promise<PaletteStoreStateLike>>>;
+}
+
+function fakeStore(snapshot: PaletteSnapshot): MockStore {
+  const store: MockStore = {
     snapshot: clone(snapshot),
     state: { kind: "ready", snapshot: clone(snapshot), sourceText: "" },
     path: ".obsidian/palettes.yaml",
     subscribe: vi.fn(() => () => {}),
-    load: vi.fn(async () => store.state),
-    initializeFile: vi.fn(async () => {}),
-    save: vi.fn(async (draft: PaletteSnapshot) => {
+    load: vi.fn(() => Promise.resolve(store.state)),
+    initializeFile: vi.fn(() => Promise.resolve()),
+    save: vi.fn((draft: PaletteSnapshot) => {
       store.snapshot = clone(draft);
       store.state = { kind: "ready", snapshot: clone(draft), sourceText: "" };
-      return store.state;
+      return Promise.resolve(store.state);
     }),
   };
   return store;
 }
 
-function lastSaved(store: any): PaletteSnapshot {
+function lastSaved(store: MockStore): PaletteSnapshot {
   const calls = store.save.mock.calls;
   expect(calls.length).toBeGreaterThan(0);
-  return calls[calls.length - 1][0] as PaletteSnapshot;
+  return calls[calls.length - 1][0];
 }
 
-function makeTab(snapshot: PaletteSnapshot, plugin: any = {}) {
+function makeTab(snapshot: PaletteSnapshot, plugin: Partial<PalettePluginLike> = {}) {
   const store = fakeStore(snapshot);
-  const tab = new PaletteSettingsTab({}, plugin, store);
+  const tab = new PaletteSettingsTab({} as App, plugin as PalettePluginLike, store);
   tab.containerEl = document.createElement("div");
   document.body.appendChild(tab.containerEl);
   tab.display();
@@ -133,9 +142,6 @@ describe("settings tab: open state", () => {
     expect(blocks[2].open).toBe(true);
     // Open state survives a further full re-render.
     tab.render();
-    tab.containerEl
-      .querySelectorAll<HTMLDetailsElement>(".cpm-palette-block")[2]
-      .open;
     expect(
       tab.containerEl.querySelectorAll<HTMLDetailsElement>(
         ".cpm-palette-block",
@@ -186,10 +192,12 @@ describe("settings tab: filter", () => {
 
 describe("settings tab: inline chips toggle", () => {
   it("persists the toggle through the plugin contract", () => {
-    const plugin: any = {
+    const persistSettings = vi.fn(() => Promise.resolve());
+    const onInlineChipsChange = vi.fn();
+    const plugin: Partial<PalettePluginLike> = {
       settings: { inlineChips: true },
-      persistSettings: vi.fn(async () => {}),
-      onInlineChipsChange: vi.fn(),
+      persistSettings,
+      onInlineChipsChange,
     };
     const { tab } = makeTab(baseSnapshot(), plugin);
     const toggle = tab.containerEl.querySelector<HTMLInputElement>(
@@ -201,9 +209,9 @@ describe("settings tab: inline chips toggle", () => {
     toggle!.checked = false;
     toggle!.dispatchEvent(new Event("change", { bubbles: true }));
 
-    expect(plugin.settings.inlineChips).toBe(false);
-    expect(plugin.persistSettings).toHaveBeenCalledTimes(1);
-    expect(plugin.onInlineChipsChange).toHaveBeenCalledWith(false);
+    expect(plugin.settings?.inlineChips).toBe(false);
+    expect(persistSettings).toHaveBeenCalledTimes(1);
+    expect(onInlineChipsChange).toHaveBeenCalledWith(false);
   });
 });
 
@@ -285,7 +293,7 @@ describe("settings tab: add color row", () => {
 describe("import modal", () => {
   it("previews a Coolors URL and imports into a new palette", async () => {
     const store = fakeStore(baseSnapshot());
-    const modal = new ImportPaletteModal({}, store);
+    const modal = new ImportPaletteModal({} as App, store);
     modal.open();
 
     const textarea = modal.contentEl.querySelector<HTMLTextAreaElement>(
@@ -323,7 +331,7 @@ describe("import modal", () => {
 
   it("previews JSON input", () => {
     const store = fakeStore(baseSnapshot());
-    const modal = new ImportPaletteModal({}, store);
+    const modal = new ImportPaletteModal({} as App, store);
     modal.open();
     const textarea = modal.contentEl.querySelector<HTMLTextAreaElement>(
       ".cpm-import-textarea",
@@ -338,7 +346,7 @@ describe("import modal", () => {
 
   it("keeps Import disabled for empty or invalid input", () => {
     const store = fakeStore(baseSnapshot());
-    const modal = new ImportPaletteModal({}, store);
+    const modal = new ImportPaletteModal({} as App, store);
     modal.open();
     const importBtn = modal.contentEl.querySelector<HTMLButtonElement>(
       ".cpm-import-confirm",
@@ -357,7 +365,7 @@ describe("import modal", () => {
 describe("export modal", () => {
   it("shows CSS by default and switches formats", () => {
     const store = fakeStore(baseSnapshot());
-    const modal = new ExportPaletteModal({}, store);
+    const modal = new ExportPaletteModal({} as App, store);
     modal.open();
 
     const preview = modal.contentEl.querySelector<HTMLElement>(
@@ -375,7 +383,7 @@ describe("export modal", () => {
 
   it("filters the export to the selected palette", () => {
     const store = fakeStore(baseSnapshot());
-    const modal = new ExportPaletteModal({}, store);
+    const modal = new ExportPaletteModal({} as App, store);
     modal.open();
 
     const paletteSelect = modal.contentEl.querySelector<HTMLSelectElement>(

@@ -689,6 +689,10 @@ body.cpm-inline-chips-off .cpm-inline-chip {
   margin: 8px 0;
 }
 
+.color-palette-manager .cpm-hidden {
+  display: none;
+}
+
 .color-palette-manager .cpm-import-name,
 .color-palette-manager .cpm-import-url {
   box-sizing: border-box;

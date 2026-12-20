@@ -62,15 +62,11 @@ export function exportAsDesignTokens(
   paletteIds?: string[] | null,
 ): string {
   const palettes = selectPalettes(snapshot, paletteIds);
-  const obj: Record<
-    string,
-    Record<string, { $type: string; $value: string; $description: string }>
-  > = Object.create(null);
+  type DesignTokenEntry = { $type: string; $value: string; $description: string };
+  type DesignTokenGroup = Record<string, DesignTokenEntry>;
+  const obj = Object.create(null) as Record<string, DesignTokenGroup>;
   for (const palette of palettes) {
-    const group: Record<
-      string,
-      { $type: string; $value: string; $description: string }
-    > = Object.create(null);
+    const group = Object.create(null) as DesignTokenGroup;
     for (const color of palette.colors) {
       group[color.id] = {
         $type: "color",

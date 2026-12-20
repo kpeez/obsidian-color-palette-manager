@@ -200,11 +200,29 @@ describe("advanceFence", () => {
 describe("createInlineChipsPostProcessor", () => {
   function buildDom(): HTMLElement {
     const el = document.createElement("div");
-    el.innerHTML =
-      `<p>Use <code>--palette-personal-klein-blue</code> and #002fa7 here</p>` +
-      `<pre>--palette-personal-klein-blue #002FA7</pre>` +
-      `<p><a href="#002FA7">link #002FA7</a> plain #002FA7</p>` +
-      `<div class="palette-view">#002FA7</div>`;
+    const p1 = document.createElement("p");
+    p1.append("Use ");
+    const code = document.createElement("code");
+    code.textContent = "--palette-personal-klein-blue";
+    p1.append(code, " and #002fa7 here");
+    el.appendChild(p1);
+
+    const pre = document.createElement("pre");
+    pre.textContent = "--palette-personal-klein-blue #002FA7";
+    el.appendChild(pre);
+
+    const p2 = document.createElement("p");
+    const a = document.createElement("a");
+    a.href = "#002FA7";
+    a.textContent = "link #002FA7";
+    p2.append(a, " plain #002FA7");
+    el.appendChild(p2);
+
+    const pv = document.createElement("div");
+    pv.className = "palette-view";
+    pv.textContent = "#002FA7";
+    el.appendChild(pv);
+
     document.body.appendChild(el);
     return el;
   }
@@ -264,8 +282,12 @@ describe("createInlineChipsPostProcessor", () => {
 
   it("skips external anchors entirely", () => {
     const el = document.createElement("div");
-    el.innerHTML =
-      `<p><a href="https://example.com/#002FA7">#002FA7</a></p>`;
+    const p = document.createElement("p");
+    const a = document.createElement("a");
+    a.href = "https://example.com/#002FA7";
+    a.textContent = "#002FA7";
+    p.appendChild(a);
+    el.appendChild(p);
     document.body.appendChild(el);
     createInlineChipsPostProcessor({ snapshot: SNAPSHOT }, () => true)(el);
     expect(el.querySelectorAll(".cpm-inline-chip")).toHaveLength(0);
@@ -323,9 +345,9 @@ describe("inline chips CM6 helpers", () => {
     const b = new ColorChipWidget("#002FA7", "#002FA7", "Other title");
     const c = new ColorChipWidget("#FFFFFF", "#FFFFFF", "Klein blue");
     const same = new ColorChipWidget("#002FA7", "#002FA7", "Klein blue");
-    expect(a.eq(b as never)).toBe(false);
-    expect(a.eq(c as never)).toBe(false);
-    expect(a.eq(same as never)).toBe(true);
+    expect(a.eq(b)).toBe(false);
+    expect(a.eq(c)).toBe(false);
+    expect(a.eq(same)).toBe(true);
 
     const dom = a.toDOM({ dom: document.createElement("div") } as never);
     expect(dom.className).toContain("cpm-inline-chip");
@@ -338,7 +360,7 @@ describe("inline chips CM6 helpers", () => {
 describe("PaletteViewChild upgrades", () => {
   function render(source: string): HTMLElement {
     const el = document.createElement("div");
-    const child = new PaletteViewChild(el, source, fakeStore() as never);
+    const child = new PaletteViewChild(el, source, fakeStore());
     child.onload();
     return el;
   }
@@ -481,29 +503,24 @@ describe("PaletteViewChild upgrades", () => {
     const segment = el.querySelector<HTMLElement>(".cpm-strip-segment");
     expect(segment).not.toBeNull();
 
-    const original = Menu.prototype.showAtMouseEvent;
-    let captured: InstanceType<typeof Menu> | null = null;
-    Menu.prototype.showAtMouseEvent = function (this: InstanceType<typeof Menu>) {
-      captured = this;
-    } as never;
-    try {
-      segment!.dispatchEvent(
-        new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
-      );
-    } finally {
-      Menu.prototype.showAtMouseEvent = original;
-    }
-    expect(captured).not.toBeNull();
-    const items = (captured as unknown as { items: any[] }).items;
+    const mockMenu = Menu as unknown as {
+      lastShown: { items: Array<{ title: string; _fn?: () => void }> } | null;
+    };
+    mockMenu.lastShown = null;
+    segment!.dispatchEvent(
+      new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
+    );
+    expect(mockMenu.lastShown).not.toBeNull();
+    const items = mockMenu.lastShown!.items;
     const titles = items.map((i) => i.title);
     expect(titles).toContain("Copy hex (#002FA7)");
     expect(titles).toContain(
       "Copy CSS variable (var(--palette-personal-klein-blue))",
     );
     const varItem = items.find((i) =>
-      String(i.title).includes("Copy CSS variable"),
+      i.title.includes("Copy CSS variable"),
     );
-    varItem._fn();
+    varItem?._fn?.();
     await flush();
     expect(writeText).toHaveBeenCalledWith(
       "var(--palette-personal-klein-blue)",
@@ -514,19 +531,15 @@ describe("PaletteViewChild upgrades", () => {
     const el = render("palettes: [personal]");
     const swatch = el.querySelector<HTMLElement>(".cpm-view-swatch");
     expect(swatch).not.toBeNull();
-    const original = Menu.prototype.showAtMouseEvent;
-    let captured: InstanceType<typeof Menu> | null = null;
-    Menu.prototype.showAtMouseEvent = function (this: InstanceType<typeof Menu>) {
-      captured = this;
-    } as never;
-    try {
-      swatch!.dispatchEvent(
-        new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
-      );
-    } finally {
-      Menu.prototype.showAtMouseEvent = original;
-    }
-    const items = (captured as unknown as { items: any[] }).items;
+    const mockMenu = Menu as unknown as {
+      lastShown: { items: Array<{ title: string }> } | null;
+    };
+    mockMenu.lastShown = null;
+    swatch!.dispatchEvent(
+      new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
+    );
+    expect(mockMenu.lastShown).not.toBeNull();
+    const items = mockMenu.lastShown!.items;
     const titles = items.map((i) => i.title);
     expect(titles).toContain("Copy hex (#002FA7)");
     expect(titles).toContain(
