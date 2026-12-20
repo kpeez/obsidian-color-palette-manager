@@ -23,7 +23,7 @@ export interface PluginSettings {
 
 export const DEFAULT_SETTINGS: PluginSettings = { inlineChips: true };
 
-export default class ManageColorPalettesPlugin extends Plugin {
+export default class ColorPaletteManagerPlugin extends Plugin {
   store!: PaletteStore;
   settings: PluginSettings = { ...DEFAULT_SETTINGS };
   private inlineChipsManager: InlineChipsManager | null = null;
@@ -41,7 +41,7 @@ export default class ManageColorPalettesPlugin extends Plugin {
     const docs = new Set<Document>([document, ...this.styleEls.keys()]);
     for (const doc of docs) {
       try {
-        doc.body?.classList.toggle("mcp-inline-chips-off", !enabled);
+        doc.body?.classList.toggle("cpm-inline-chips-off", !enabled);
       } catch {
         // Document without a body (early unload); ignore.
       }
@@ -287,7 +287,7 @@ export default class ManageColorPalettesPlugin extends Plugin {
   private ensureStyleEl(doc: Document): void {
     if (this.styleEls.has(doc)) return;
     const el = doc.createElement("style");
-    el.id = "manage-color-palettes-vars";
+    el.id = "color-palette-manager-vars";
     el.textContent = this.lastCssText;
     (doc.head ?? doc.documentElement)?.appendChild(el);
     this.styleEls.set(doc, el);

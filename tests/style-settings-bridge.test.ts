@@ -162,13 +162,13 @@ function clickButton(button: HTMLButtonElement): void {
 
 function openTray(dom: PickrDom): HTMLElement {
   clickButton(dom.button);
-  const tray = dom.app.querySelector(".mcp-pickr-tray") as HTMLElement | null;
+  const tray = dom.app.querySelector(".cpm-pickr-tray") as HTMLElement | null;
   expect(tray).not.toBeNull();
   return tray as HTMLElement;
 }
 
 function swatches(tray: HTMLElement): HTMLButtonElement[] {
-  return [...tray.querySelectorAll(".mcp-swatch")] as HTMLButtonElement[];
+  return [...tray.querySelectorAll(".cpm-swatch")] as HTMLButtonElement[];
 }
 
 beforeEach(() => {
@@ -308,37 +308,37 @@ describe("StyleSettingsBridge", () => {
     expect(children.indexOf(tray)).toBeGreaterThanOrEqual(0);
     expect(children.indexOf(tray)).toBeLessThan(children.indexOf(dom.interaction));
 
-    const select = tray.querySelector(".mcp-palette-select") as HTMLSelectElement;
+    const select = tray.querySelector(".cpm-palette-select") as HTMLSelectElement;
     expect(select).not.toBeNull();
     const options = [...select.options].map((o) => [o.value, o.textContent]);
     expect(options[0]).toEqual(["", "All palettes"]);
     expect(options).toContainEqual(["coastal", "Coastal"]);
     expect(options).toContainEqual(["desert", "Desert"]);
 
-    const search = tray.querySelector(".mcp-search") as HTMLInputElement;
+    const search = tray.querySelector(".cpm-search") as HTMLInputElement;
     expect(search.type).toBe("text");
     expect(search.placeholder).toBe("Filter...");
     expect(document.activeElement).not.toBe(search);
 
-    expect(tray.querySelector(".mcp-hover-label")?.textContent).toBe(
+    expect(tray.querySelector(".cpm-hover-label")?.textContent).toBe(
       "Click swatch to apply",
     );
     expect(swatches(tray)).toHaveLength(4);
 
     const first = swatches(tray)[0];
     expect(first.type).toBe("button");
-    expect(first.style.getPropertyValue("--mcp-swatch")).toBe("#112233");
+    expect(first.style.getPropertyValue("--cpm-swatch")).toBe("#112233");
     expect(first.title).toBe("Harbor Ink · #112233");
     expect(first.getAttribute("aria-label")).toBe("Harbor Ink #112233");
     expect(first.dataset.paletteId).toBe("coastal");
     expect(first.dataset.colorId).toBe("harbor-ink");
 
     first.dispatchEvent(new Event("mouseenter"));
-    expect(tray.querySelector(".mcp-hover-label")?.textContent).toBe(
+    expect(tray.querySelector(".cpm-hover-label")?.textContent).toBe(
       "Harbor Ink · #112233",
     );
     first.dispatchEvent(new Event("mouseleave"));
-    expect(tray.querySelector(".mcp-hover-label")?.textContent).toBe(
+    expect(tray.querySelector(".cpm-hover-label")?.textContent).toBe(
       "Click swatch to apply",
     );
     bridge.destroy();
@@ -352,7 +352,7 @@ describe("StyleSettingsBridge", () => {
     bridge.attach();
     expect(store.listeners.size).toBe(1);
     openTray(dom);
-    expect(dom.app.querySelectorAll(".mcp-pickr-tray")).toHaveLength(1);
+    expect(dom.app.querySelectorAll(".cpm-pickr-tray")).toHaveLength(1);
     bridge.destroy();
   });
 
@@ -362,8 +362,8 @@ describe("StyleSettingsBridge", () => {
     const bridge = makeBridge(store);
     bridge.attach();
     const tray = openTray(dom);
-    const select = tray.querySelector(".mcp-palette-select") as HTMLSelectElement;
-    const search = tray.querySelector(".mcp-search") as HTMLInputElement;
+    const select = tray.querySelector(".cpm-palette-select") as HTMLSelectElement;
+    const search = tray.querySelector(".cpm-search") as HTMLInputElement;
 
     select.value = "desert";
     select.dispatchEvent(new Event("change", { bubbles: true }));
@@ -510,19 +510,19 @@ describe("StyleSettingsBridge", () => {
     const bridge = makeBridge(store);
     bridge.attach();
     openTray(dom);
-    expect(document.querySelector(".mcp-pickr-tray")).not.toBeNull();
+    expect(document.querySelector(".cpm-pickr-tray")).not.toBeNull();
 
     bridge.destroy();
-    expect(document.querySelector(".mcp-pickr-tray")).toBeNull();
+    expect(document.querySelector(".cpm-pickr-tray")).toBeNull();
     expect(store.listeners.size).toBe(0);
 
     // Clicking the button after destroy does nothing.
     clickButton(dom.button);
-    expect(document.querySelector(".mcp-pickr-tray")).toBeNull();
+    expect(document.querySelector(".cpm-pickr-tray")).toBeNull();
 
     // Store notifications after destroy do not recreate the tray.
     store.notify();
-    expect(document.querySelector(".mcp-pickr-tray")).toBeNull();
+    expect(document.querySelector(".cpm-pickr-tray")).toBeNull();
 
     expect(() => bridge.destroy()).not.toThrow();
   });
@@ -589,7 +589,7 @@ describe("active color highlight", () => {
     expect(active[0].dataset.hex).toBe("#112233");
     expect(active[0].dataset.active).toBe("true");
 
-    const hoverLabel = tray.querySelector(".mcp-hover-label");
+    const hoverLabel = tray.querySelector(".cpm-hover-label");
     expect(hoverLabel?.textContent?.startsWith("Active:")).toBe(true);
     expect(hoverLabel?.textContent).toBe("Active: Harbor Ink · #112233");
 
@@ -612,7 +612,7 @@ describe("active color highlight", () => {
     expect(swatches(tray).some((s) => s.classList.contains("is-active"))).toBe(
       false,
     );
-    expect(tray.querySelector(".mcp-hover-label")?.textContent).toBe(
+    expect(tray.querySelector(".cpm-hover-label")?.textContent).toBe(
       "Click swatch to apply",
     );
     bridge.destroy();
@@ -626,7 +626,7 @@ describe("search keyboard quick-apply", () => {
     const bridge = makeBridge(store);
     bridge.attach();
     const tray = openTray(dom);
-    const search = tray.querySelector(".mcp-search") as HTMLInputElement;
+    const search = tray.querySelector(".cpm-search") as HTMLInputElement;
 
     const event = new KeyboardEvent("keydown", {
       key: "Enter",
@@ -646,7 +646,7 @@ describe("search keyboard quick-apply", () => {
     const bridge = makeBridge(store);
     bridge.attach();
     const tray = openTray(dom);
-    const search = tray.querySelector(".mcp-search") as HTMLInputElement;
+    const search = tray.querySelector(".cpm-search") as HTMLInputElement;
     search.value = "no-such-color";
     search.dispatchEvent(new Event("input", { bubbles: true }));
     expect(swatches(tray)).toHaveLength(0);
@@ -668,7 +668,7 @@ describe("search keyboard quick-apply", () => {
     const bridge = makeBridge(store);
     bridge.attach();
     const tray = openTray(dom);
-    const search = tray.querySelector(".mcp-search") as HTMLInputElement;
+    const search = tray.querySelector(".cpm-search") as HTMLInputElement;
     search.value = "sand";
     search.dispatchEvent(new Event("input", { bubbles: true }));
     expect(swatches(tray)).toHaveLength(1);
@@ -691,7 +691,7 @@ describe("search keyboard quick-apply", () => {
     const bridge = makeBridge(store);
     bridge.attach();
     const tray = openTray(dom);
-    const search = tray.querySelector(".mcp-search") as HTMLInputElement;
+    const search = tray.querySelector(".cpm-search") as HTMLInputElement;
     expect(search.value).toBe("");
 
     const event = new KeyboardEvent("keydown", {
@@ -780,7 +780,7 @@ describe("swatch context menu", () => {
       captured = this;
     };
     try {
-      const grid = tray.querySelector(".mcp-swatch-grid") as HTMLElement;
+      const grid = tray.querySelector(".cpm-swatch-grid") as HTMLElement;
       const event = new MouseEvent("contextmenu", {
         bubbles: true,
         cancelable: true,

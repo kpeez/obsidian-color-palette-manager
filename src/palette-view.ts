@@ -93,9 +93,9 @@ function isSafeHttpUrl(value: string): boolean {
 
 function showCopiedBadge(container: HTMLElement, text: string): void {
   const doc = container.ownerDocument ?? document;
-  container.querySelector(".mcp-copied-badge")?.remove();
+  container.querySelector(".cpm-copied-badge")?.remove();
   const badge = doc.createElement("span");
-  badge.className = "mcp-copied-badge";
+  badge.className = "cpm-copied-badge";
   badge.textContent = text;
   container.appendChild(badge);
   setTimeout(() => {
@@ -166,7 +166,7 @@ export class PaletteViewChild extends MarkdownRenderChild {
     host.replaceChildren();
     const doc = host.ownerDocument ?? document;
     const wrapper = doc.createElement("div");
-    wrapper.className = "manage-color-palettes palette-view";
+    wrapper.className = "color-palette-manager palette-view";
     host.appendChild(wrapper);
 
     const snapshot = this.store.snapshot;
@@ -175,7 +175,7 @@ export class PaletteViewChild extends MarkdownRenderChild {
 
     if (error) {
       const errorEl = doc.createElement("div");
-      errorEl.className = "mcp-error";
+      errorEl.className = "cpm-error";
       errorEl.textContent = `Invalid palette-view block: ${error}`;
       wrapper.appendChild(errorEl);
       return;
@@ -186,7 +186,7 @@ export class PaletteViewChild extends MarkdownRenderChild {
       const unknown = paletteIds.filter((id) => !known.has(id));
       if (unknown.length > 0) {
         const errorEl = doc.createElement("div");
-        errorEl.className = "mcp-error";
+        errorEl.className = "cpm-error";
         errorEl.textContent = `Unknown palette(s): ${unknown.join(", ")}`;
         wrapper.appendChild(errorEl);
       }
@@ -194,21 +194,21 @@ export class PaletteViewChild extends MarkdownRenderChild {
 
     for (const palette of filterPalettes(snapshot, paletteIds)) {
       const section = doc.createElement("section");
-      section.className = "mcp-palette";
+      section.className = "cpm-palette";
       wrapper.appendChild(section);
 
       const header = doc.createElement("header");
-      header.className = "mcp-palette-header";
+      header.className = "cpm-palette-header";
       section.appendChild(header);
 
       const nameEl = doc.createElement("span");
-      nameEl.className = "mcp-palette-name";
+      nameEl.className = "cpm-palette-name";
       nameEl.textContent = palette.name;
       header.appendChild(nameEl);
 
       if (palette.url && isSafeHttpUrl(palette.url)) {
         const link = doc.createElement("a");
-        link.className = "mcp-palette-link";
+        link.className = "cpm-palette-link";
         link.href = palette.url;
         link.target = "_blank";
         link.rel = "noopener noreferrer";
@@ -220,13 +220,13 @@ export class PaletteViewChild extends MarkdownRenderChild {
       }
 
       const countEl = doc.createElement("span");
-      countEl.className = "mcp-palette-count";
+      countEl.className = "cpm-palette-count";
       countEl.textContent = String(palette.colors.length);
       header.appendChild(countEl);
 
       const copyCssBtn = doc.createElement("button");
       copyCssBtn.type = "button";
-      copyCssBtn.className = "mcp-copy-css-btn";
+      copyCssBtn.className = "cpm-copy-css-btn";
       copyCssBtn.setAttribute("aria-label", `Copy CSS for ${palette.name}`);
       copyCssBtn.textContent = "Copy CSS";
       copyCssBtn.addEventListener("click", () => {
@@ -242,7 +242,7 @@ export class PaletteViewChild extends MarkdownRenderChild {
 
       if (layout === "strip") {
         const strip = doc.createElement("div");
-        strip.className = "mcp-view-strip";
+        strip.className = "cpm-view-strip";
         section.appendChild(strip);
 
         for (const color of palette.colors) {
@@ -258,7 +258,7 @@ export class PaletteViewChild extends MarkdownRenderChild {
 
           const segment = doc.createElement("button");
           segment.type = "button";
-          segment.className = "mcp-strip-segment";
+          segment.className = "cpm-strip-segment";
           segment.title = label;
           segment.setAttribute("aria-label", label);
           segment.dataset.hex = hex;
@@ -268,12 +268,12 @@ export class PaletteViewChild extends MarkdownRenderChild {
           strip.appendChild(segment);
 
           const fill = doc.createElement("span");
-          fill.className = "mcp-strip-fill";
+          fill.className = "cpm-strip-fill";
           fill.style.background = `var(${cssVar}, ${hex})`;
           segment.appendChild(fill);
 
           const caption = doc.createElement("span");
-          caption.className = "mcp-strip-caption";
+          caption.className = "cpm-strip-caption";
           caption.textContent = `${name} ${hex}`;
           segment.appendChild(caption);
 
@@ -287,7 +287,7 @@ export class PaletteViewChild extends MarkdownRenderChild {
       }
 
       const grid = doc.createElement("div");
-      grid.className = "mcp-view-grid";
+      grid.className = "cpm-view-grid";
       section.appendChild(grid);
 
       for (const color of palette.colors) {
@@ -297,31 +297,31 @@ export class PaletteViewChild extends MarkdownRenderChild {
 
         const swatch = doc.createElement("button");
         swatch.type = "button";
-        swatch.className = "mcp-view-swatch";
+        swatch.className = "cpm-view-swatch";
         swatch.setAttribute("aria-label", `${name} ${hex}`);
         grid.appendChild(swatch);
 
         const fill = doc.createElement("div");
-        fill.className = "mcp-view-fill";
+        fill.className = "cpm-view-fill";
         fill.style.background = `var(${cssVar}, ${hex})`;
         swatch.appendChild(fill);
 
         const meta = doc.createElement("div");
-        meta.className = "mcp-view-meta";
+        meta.className = "cpm-view-meta";
         swatch.appendChild(meta);
 
         const nameSpan = doc.createElement("span");
-        nameSpan.className = "mcp-view-name";
+        nameSpan.className = "cpm-view-name";
         nameSpan.textContent = name;
         meta.appendChild(nameSpan);
 
         const hexSpan = doc.createElement("span");
-        hexSpan.className = "mcp-view-hex";
+        hexSpan.className = "cpm-view-hex";
         hexSpan.textContent = hex;
         meta.appendChild(hexSpan);
 
         const varCode = doc.createElement("code");
-        varCode.className = "mcp-view-var";
+        varCode.className = "cpm-view-var";
         varCode.textContent = cssVar;
         meta.appendChild(varCode);
 
@@ -329,12 +329,12 @@ export class PaletteViewChild extends MarkdownRenderChild {
           const ratioOnWhite = contrastRatio(hex, "#FFFFFF");
           const ratioOnBlack = contrastRatio(hex, "#000000");
           const contrastEl = doc.createElement("span");
-          contrastEl.className = "mcp-view-contrast";
+          contrastEl.className = "cpm-view-contrast";
           const whitePill = doc.createElement("span");
-          whitePill.className = "mcp-contrast-pill";
+          whitePill.className = "cpm-contrast-pill";
           whitePill.textContent = contrastPart("W", ratioOnWhite);
           const blackPill = doc.createElement("span");
-          blackPill.className = "mcp-contrast-pill";
+          blackPill.className = "cpm-contrast-pill";
           blackPill.textContent = contrastPart("B", ratioOnBlack);
           contrastEl.appendChild(whitePill);
           contrastEl.appendChild(blackPill);

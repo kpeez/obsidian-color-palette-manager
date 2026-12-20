@@ -89,14 +89,14 @@ export class ColorPickerModal extends FuzzySuggestModal<ColorChoice> {
     this.store = store;
     this.mode = mode;
     this.onChoose = opts?.onChoose;
-    this.modalEl?.classList.add("manage-color-palettes");
-    this.containerEl?.classList.add("manage-color-palettes");
+    this.modalEl?.classList.add("color-palette-manager");
+    this.containerEl?.classList.add("color-palette-manager");
   }
 
   onOpen(): void {
     super.onOpen();
-    this.modalEl?.classList.add("manage-color-palettes");
-    this.containerEl?.classList.add("manage-color-palettes");
+    this.modalEl?.classList.add("color-palette-manager");
+    this.containerEl?.classList.add("color-palette-manager");
   }
 
   getItems(): ColorChoice[] {
@@ -130,31 +130,31 @@ export class ColorPickerModal extends FuzzySuggestModal<ColorChoice> {
 
     const doc = el.ownerDocument ?? document;
     const row = doc.createElement("div");
-    row.className = "mcp-modal-row";
+    row.className = "cpm-modal-row";
     el.appendChild(row);
 
     const swatch = doc.createElement("span");
-    swatch.className = "mcp-modal-swatch";
+    swatch.className = "cpm-modal-swatch";
     swatch.style.background = item.color.hex;
     row.appendChild(swatch);
 
     const name = doc.createElement("span");
-    name.className = "mcp-modal-name";
+    name.className = "cpm-modal-name";
     name.textContent = item.color.name;
     row.appendChild(name);
 
     const paletteName = doc.createElement("span");
-    paletteName.className = "mcp-modal-palette";
+    paletteName.className = "cpm-modal-palette";
     paletteName.textContent = item.paletteName;
     row.appendChild(paletteName);
 
     const hex = doc.createElement("span");
-    hex.className = "mcp-modal-hex";
+    hex.className = "cpm-modal-hex";
     hex.textContent = item.color.hex;
     row.appendChild(hex);
 
     const cssVar = doc.createElement("code");
-    cssVar.className = "mcp-modal-var";
+    cssVar.className = "cpm-modal-var";
     cssVar.textContent = item.cssVar;
     row.appendChild(cssVar);
   }

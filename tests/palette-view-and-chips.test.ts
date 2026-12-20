@@ -216,7 +216,7 @@ describe("createInlineChipsPostProcessor", () => {
       () => false,
     );
     process(el);
-    expect(el.querySelectorAll(".mcp-inline-chip")).toHaveLength(0);
+    expect(el.querySelectorAll(".cpm-inline-chip")).toHaveLength(0);
   });
 
   it("inserts chips for variables and hexes, skipping pre, anchors and palette-view", () => {
@@ -227,15 +227,15 @@ describe("createInlineChipsPostProcessor", () => {
     );
     process(el);
 
-    const chips = el.querySelectorAll<HTMLElement>(".mcp-inline-chip");
+    const chips = el.querySelectorAll<HTMLElement>(".cpm-inline-chip");
     // var in <code>, hex in first <p>, hex after the anchor paragraph = 3.
     expect(chips).toHaveLength(3);
 
-    const varChip = el.querySelector<HTMLElement>("code .mcp-inline-chip");
+    const varChip = el.querySelector<HTMLElement>("code .cpm-inline-chip");
     expect(varChip).not.toBeNull();
     // Var-token chips resolve through the live CSS variable so palette
     // edits recolor already-rendered chips.
-    expect(varChip!.style.getPropertyValue("--mcp-chip")).toBe(
+    expect(varChip!.style.getPropertyValue("--cpm-chip")).toBe(
       "var(--palette-personal-klein-blue, #002FA7)",
     );
     expect(varChip!.dataset.copy).toBe("var(--palette-personal-klein-blue)");
@@ -250,16 +250,16 @@ describe("createInlineChipsPostProcessor", () => {
     const hexChip = chips[1];
     expect(hexChip.dataset.copy).toBe("#002FA7");
     expect(hexChip.title).toBe("Klein blue · #002FA7");
-    expect(hexChip.style.getPropertyValue("--mcp-chip")).toBe(
+    expect(hexChip.style.getPropertyValue("--cpm-chip")).toBe(
       "var(--palette-personal-klein-blue, #002FA7)",
     );
 
-    expect(el.querySelector("pre .mcp-inline-chip")).toBeNull();
+    expect(el.querySelector("pre .cpm-inline-chip")).toBeNull();
     expect(el.querySelector("pre")!.textContent).toContain(
       "--palette-personal-klein-blue #002FA7",
     );
-    expect(el.querySelector("a .mcp-inline-chip")).toBeNull();
-    expect(el.querySelector(".palette-view .mcp-inline-chip")).toBeNull();
+    expect(el.querySelector("a .cpm-inline-chip")).toBeNull();
+    expect(el.querySelector(".palette-view .cpm-inline-chip")).toBeNull();
   });
 
   it("skips external anchors entirely", () => {
@@ -268,7 +268,7 @@ describe("createInlineChipsPostProcessor", () => {
       `<p><a href="https://example.com/#002FA7">#002FA7</a></p>`;
     document.body.appendChild(el);
     createInlineChipsPostProcessor({ snapshot: SNAPSHOT }, () => true)(el);
-    expect(el.querySelectorAll(".mcp-inline-chip")).toHaveLength(0);
+    expect(el.querySelectorAll(".cpm-inline-chip")).toHaveLength(0);
   });
 
   it("copies the chip value on click with a Notice", async () => {
@@ -279,7 +279,7 @@ describe("createInlineChipsPostProcessor", () => {
       () => true,
     );
     process(el);
-    const chip = el.querySelector<HTMLElement>("code .mcp-inline-chip");
+    const chip = el.querySelector<HTMLElement>("code .cpm-inline-chip");
     expect(chip).not.toBeNull();
     chip!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     await flush();
@@ -328,9 +328,9 @@ describe("inline chips CM6 helpers", () => {
     expect(a.eq(same as never)).toBe(true);
 
     const dom = a.toDOM({ dom: document.createElement("div") } as never);
-    expect(dom.className).toContain("mcp-inline-chip");
+    expect(dom.className).toContain("cpm-inline-chip");
     expect(dom.className).toContain("cm-chip");
-    expect(dom.style.getPropertyValue("--mcp-chip")).toBe("#002FA7");
+    expect(dom.style.getPropertyValue("--cpm-chip")).toBe("#002FA7");
     expect(dom.title).toBe("Klein blue");
   });
 });
@@ -346,14 +346,14 @@ describe("PaletteViewChild upgrades", () => {
   it("renders cards by default with count badge and Copy CSS button", async () => {
     const writeText = installClipboard();
     const el = render("palettes: [personal]");
-    expect(el.querySelectorAll(".mcp-view-swatch")).toHaveLength(2);
-    expect(el.querySelector(".mcp-view-strip")).toBeNull();
+    expect(el.querySelectorAll(".cpm-view-swatch")).toHaveLength(2);
+    expect(el.querySelector(".cpm-view-strip")).toBeNull();
 
-    const badge = el.querySelector(".mcp-palette-count");
+    const badge = el.querySelector(".cpm-palette-count");
     expect(badge).not.toBeNull();
     expect(badge!.textContent).toBe("2");
 
-    const copyCss = el.querySelector<HTMLButtonElement>(".mcp-copy-css-btn");
+    const copyCss = el.querySelector<HTMLButtonElement>(".cpm-copy-css-btn");
     expect(copyCss).not.toBeNull();
     expect(copyCss!.type).toBe("button");
     expect(copyCss!.textContent).toBe("Copy CSS");
@@ -372,32 +372,32 @@ describe("PaletteViewChild upgrades", () => {
   it("card click copies hex and shows a Copied hex badge (one at a time)", async () => {
     const writeText = installClipboard();
     const el = render("palettes: [personal]");
-    const swatch = el.querySelector<HTMLElement>(".mcp-view-swatch");
+    const swatch = el.querySelector<HTMLElement>(".cpm-view-swatch");
     expect(swatch).not.toBeNull();
 
     swatch!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     await flush();
-    const badge = swatch!.querySelector(".mcp-copied-badge");
+    const badge = swatch!.querySelector(".cpm-copied-badge");
     expect(badge).not.toBeNull();
     expect(badge!.textContent).toBe("Copied hex");
     expect(writeText).toHaveBeenCalledWith("#002FA7");
     expect(noticeMessages().join("\n")).toContain("Copied #002FA7 (Klein blue)");
 
     swatch!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    expect(swatch!.querySelectorAll(".mcp-copied-badge")).toHaveLength(1);
+    expect(swatch!.querySelectorAll(".cpm-copied-badge")).toHaveLength(1);
     await flush();
   });
 
   it("var pill click copies var(...) only, shows Copied var badge, and does not copy hex", async () => {
     const writeText = installClipboard();
     const el = render("palettes: [personal]");
-    const swatch = el.querySelector<HTMLElement>(".mcp-view-swatch");
-    const varCode = swatch!.querySelector<HTMLElement>(".mcp-view-var");
+    const swatch = el.querySelector<HTMLElement>(".cpm-view-swatch");
+    const varCode = swatch!.querySelector<HTMLElement>(".cpm-view-var");
     expect(varCode).not.toBeNull();
 
     varCode!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     await flush();
-    const badge = swatch!.querySelector(".mcp-copied-badge");
+    const badge = swatch!.querySelector(".cpm-copied-badge");
     expect(badge).not.toBeNull();
     expect(badge!.textContent).toBe("Copied var");
     expect(writeText).toHaveBeenCalledWith(
@@ -411,38 +411,38 @@ describe("PaletteViewChild upgrades", () => {
 
   it("contrast:true adds a contrast pill per card", () => {
     const el = render("contrast: true\npalettes: [personal]");
-    const pills = el.querySelectorAll(".mcp-view-contrast");
+    const pills = el.querySelectorAll(".cpm-view-contrast");
     expect(pills).toHaveLength(2);
     for (const row of pills) {
-      const chips = row.querySelectorAll(".mcp-contrast-pill");
+      const chips = row.querySelectorAll(".cpm-contrast-pill");
       expect(chips).toHaveLength(2);
       expect(chips[0].textContent).toMatch(/^W \d+\.\d (AAA|AA|AA Large|Fail)$/);
       expect(chips[1].textContent).toMatch(/^B \d+\.\d (AAA|AA|AA Large|Fail)$/);
     }
     // Paper white is certain: 1.0 on white, 21.0 on black.
-    const paperChips = pills[1].querySelectorAll(".mcp-contrast-pill");
+    const paperChips = pills[1].querySelectorAll(".cpm-contrast-pill");
     expect(paperChips[0].textContent).toBe("W 1.0 Fail");
     expect(paperChips[1].textContent).toBe("B 21.0 AAA");
-    const kleinChips = pills[0].querySelectorAll(".mcp-contrast-pill");
+    const kleinChips = pills[0].querySelectorAll(".cpm-contrast-pill");
     expect(kleinChips[0].textContent).toMatch(/^W \d+\.\d AAA$/);
     expect(kleinChips[1].textContent).toMatch(/^B \d+\.\d Fail$/);
   });
 
   it("no contrast pill by default", () => {
     const el = render("palettes: [personal]");
-    expect(el.querySelector(".mcp-view-contrast")).toBeNull();
+    expect(el.querySelector(".cpm-view-contrast")).toBeNull();
   });
 
   it("layout strip renders segments with title, caption and hex copy on click", async () => {
     const writeText = installClipboard();
     const el = render("layout: strip\npalettes: [personal]");
-    const strip = el.querySelector(".mcp-view-strip");
+    const strip = el.querySelector(".cpm-view-strip");
     expect(strip).not.toBeNull();
-    expect(el.querySelector(".mcp-view-grid")).toBeNull();
-    expect(el.querySelector(".mcp-view-swatch")).toBeNull();
+    expect(el.querySelector(".cpm-view-grid")).toBeNull();
+    expect(el.querySelector(".cpm-view-swatch")).toBeNull();
 
     const segments =
-      strip!.querySelectorAll<HTMLButtonElement>(".mcp-strip-segment");
+      strip!.querySelectorAll<HTMLButtonElement>(".cpm-strip-segment");
     expect(segments).toHaveLength(2);
     const first = segments[0];
     expect(first.type).toBe("button");
@@ -451,12 +451,12 @@ describe("PaletteViewChild upgrades", () => {
     );
     expect(first.getAttribute("aria-label")).toBe(first.title);
     expect(first.dataset.hex).toBe("#002FA7");
-    const fill = first.querySelector<HTMLElement>(".mcp-strip-fill");
+    const fill = first.querySelector<HTMLElement>(".cpm-strip-fill");
     expect(fill).not.toBeNull();
     expect(fill!.style.background).toContain(
       "var(--palette-personal-klein-blue, #002FA7)",
     );
-    const caption = first.querySelector(".mcp-strip-caption");
+    const caption = first.querySelector(".cpm-strip-caption");
     expect(caption).not.toBeNull();
     expect(caption!.textContent).toContain("Klein blue");
     expect(caption!.textContent).toContain("#002FA7");
@@ -469,7 +469,7 @@ describe("PaletteViewChild upgrades", () => {
 
   it("layout strip with contrast:true annotates segment titles", () => {
     const el = render("layout: strip\ncontrast: true\npalettes: [personal]");
-    const segment = el.querySelector<HTMLElement>(".mcp-strip-segment");
+    const segment = el.querySelector<HTMLElement>(".cpm-strip-segment");
     expect(segment).not.toBeNull();
     expect(segment!.title).toMatch(/W [\d.]+ (AAA|AA|AA Large|Fail)/);
     expect(segment!.title).toMatch(/B [\d.]+ (AAA|AA|AA Large|Fail)/);
@@ -478,7 +478,7 @@ describe("PaletteViewChild upgrades", () => {
   it("strip context menu offers Copy hex and Copy CSS variable", async () => {
     const writeText = installClipboard();
     const el = render("layout: strip\npalettes: [personal]");
-    const segment = el.querySelector<HTMLElement>(".mcp-strip-segment");
+    const segment = el.querySelector<HTMLElement>(".cpm-strip-segment");
     expect(segment).not.toBeNull();
 
     const original = Menu.prototype.showAtMouseEvent;
@@ -512,7 +512,7 @@ describe("PaletteViewChild upgrades", () => {
 
   it("cards context menu still offers Copy hex and Copy CSS variable", () => {
     const el = render("palettes: [personal]");
-    const swatch = el.querySelector<HTMLElement>(".mcp-view-swatch");
+    const swatch = el.querySelector<HTMLElement>(".cpm-view-swatch");
     expect(swatch).not.toBeNull();
     const original = Menu.prototype.showAtMouseEvent;
     let captured: InstanceType<typeof Menu> | null = null;
@@ -536,10 +536,10 @@ describe("PaletteViewChild upgrades", () => {
 
   it("shows an error block for an invalid layout", () => {
     const el = render("layout: grid\npalettes: [personal]");
-    const errorEl = el.querySelector(".mcp-error");
+    const errorEl = el.querySelector(".cpm-error");
     expect(errorEl).not.toBeNull();
     expect(errorEl!.textContent).toContain("Invalid palette-view block");
-    expect(el.querySelector(".mcp-view-swatch")).toBeNull();
-    expect(el.querySelector(".mcp-view-strip")).toBeNull();
+    expect(el.querySelector(".cpm-view-swatch")).toBeNull();
+    expect(el.querySelector(".cpm-view-strip")).toBeNull();
   });
 });

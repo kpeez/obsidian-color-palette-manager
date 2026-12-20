@@ -1,8 +1,8 @@
-.manage-color-palettes {
+.color-palette-manager {
   color: var(--text-normal);
 }
 
-.manage-color-palettes .mcp-banner {
+.color-palette-manager .cpm-banner {
   background: var(--background-primary);
   border: 1px solid var(--background-modifier-border);
   border-radius: 8px;
@@ -11,49 +11,49 @@
   margin: 12px 0;
 }
 
-.manage-color-palettes .mcp-banner-info {
+.color-palette-manager .cpm-banner-info {
   background: var(--background-primary);
   border: 1px solid var(--background-modifier-border);
   color: var(--text-normal);
 }
 
-.manage-color-palettes .mcp-banner-error {
+.color-palette-manager .cpm-banner-error {
   background: var(--background-primary);
   border: 1px solid var(--text-error, var(--color-red));
   color: var(--text-error, var(--color-red));
 }
 
-.manage-color-palettes .mcp-banner-heading {
+.color-palette-manager .cpm-banner-heading {
   margin: 0 0 8px;
   color: var(--text-error, var(--color-red));
 }
 
-.manage-color-palettes .mcp-banner-text {
+.color-palette-manager .cpm-banner-text {
   margin: 0 0 8px;
 }
 
-.manage-color-palettes .mcp-banner-note {
+.color-palette-manager .cpm-banner-note {
   margin: 0 0 8px;
   color: var(--text-muted);
 }
 
-.manage-color-palettes .mcp-banner-issues {
+.color-palette-manager .cpm-banner-issues {
   margin: 0 0 8px;
   padding-left: 20px;
 }
 
-.manage-color-palettes .mcp-banner-actions {
+.color-palette-manager .cpm-banner-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 8px;
 }
 
-.manage-color-palettes button {
+.color-palette-manager button {
   padding: 4px 10px;
 }
 
-.manage-color-palettes .mcp-palette-block {
+.color-palette-manager .cpm-palette-block {
   border: 1px solid var(--background-modifier-border);
   border-radius: 8px;
   background: var(--background-primary);
@@ -62,7 +62,7 @@
   margin: 12px 0;
 }
 
-.manage-color-palettes .mcp-palette-summary {
+.color-palette-manager .cpm-palette-summary {
   cursor: pointer;
   font-weight: 600;
   display: flex;
@@ -71,18 +71,18 @@
   align-items: baseline;
 }
 
-.manage-color-palettes .mcp-palette-id {
+.color-palette-manager .cpm-palette-id {
   color: var(--text-muted);
   font-weight: 400;
 }
 
-.manage-color-palettes .mcp-palette-count {
+.color-palette-manager .cpm-palette-count {
   color: var(--text-muted);
   font-weight: 400;
   font-size: var(--font-ui-smaller);
 }
 
-.manage-color-palettes .mcp-palette-controls {
+.color-palette-manager .cpm-palette-controls {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -90,23 +90,23 @@
   margin: 10px 0;
 }
 
-.manage-color-palettes .mcp-palette-name-input {
+.color-palette-manager .cpm-palette-name-input {
   min-width: 160px;
   flex: 1 1 160px;
 }
 
-.manage-color-palettes .mcp-palette-url-input {
+.color-palette-manager .cpm-palette-url-input {
   min-width: 200px;
   flex: 2 1 200px;
 }
 
-.manage-color-palettes .mcp-color-list {
+.color-palette-manager .cpm-color-list {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.manage-color-palettes .mcp-color-row {
+.color-palette-manager .cpm-color-row {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -115,7 +115,7 @@
   border-top: 1px solid var(--background-modifier-border);
 }
 
-.manage-color-palettes .mcp-color-input {
+.color-palette-manager .cpm-color-input {
   width: 36px;
   height: 28px;
   min-width: 36px;
@@ -127,18 +127,18 @@
   cursor: pointer;
 }
 
-.manage-color-palettes .mcp-hex-input {
+.color-palette-manager .cpm-hex-input {
   min-width: 96px;
   width: 96px;
   font-family: var(--font-monospace);
 }
 
-.manage-color-palettes .mcp-color-name-input {
+.color-palette-manager .cpm-color-name-input {
   min-width: 160px;
   flex: 1 1 160px;
 }
 
-.manage-color-palettes .mcp-cssvar {
+.color-palette-manager .cpm-cssvar {
   background: var(--background-secondary);
   border: 1px solid var(--background-modifier-border);
   border-radius: 999px;
@@ -148,25 +148,25 @@
   white-space: nowrap;
 }
 
-.manage-color-palettes .mcp-hint {
+.color-palette-manager .cpm-hint {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
   margin: 8px 0 0;
 }
 
-.manage-color-palettes input:disabled,
-.manage-color-palettes button:disabled {
+.color-palette-manager input:disabled,
+.color-palette-manager button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
-.manage-color-palettes :focus-visible,
-.mcp-pickr-tray :focus-visible {
+.color-palette-manager :focus-visible,
+.cpm-pickr-tray :focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: 2px;
 }
 
-.mcp-pickr-tray {
+.cpm-pickr-tray {
   box-sizing: border-box;
   width: 100%;
   background: var(--background-primary);
@@ -177,15 +177,15 @@
   border-radius: 6px;
 }
 
-.mcp-pickr-tray .mcp-tray-header {
+.cpm-pickr-tray .cpm-tray-header {
   display: flex;
   flex-direction: column;
   gap: 4px;
   margin-bottom: 4px;
 }
 
-.mcp-pickr-tray .mcp-palette-select,
-.mcp-pickr-tray .mcp-search {
+.cpm-pickr-tray .cpm-palette-select,
+.cpm-pickr-tray .cpm-search {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -199,7 +199,7 @@
   border-radius: 4px;
 }
 
-.mcp-pickr-tray .mcp-hover-label {
+.cpm-pickr-tray .cpm-hover-label {
   color: var(--text-muted);
   font-size: 11px;
   line-height: 1.3;
@@ -209,7 +209,7 @@
   white-space: nowrap;
 }
 
-.mcp-pickr-tray .mcp-swatch-grid {
+.cpm-pickr-tray .cpm-swatch-grid {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
@@ -218,7 +218,7 @@
   padding: 2px;
 }
 
-.mcp-pickr-tray .mcp-swatch-grid button.mcp-swatch {
+.cpm-pickr-tray .cpm-swatch-grid button.cpm-swatch {
   width: 22px;
   height: 22px;
   min-width: 22px;
@@ -228,16 +228,16 @@
   margin: 0;
   box-shadow: none;
   border: 1px solid var(--background-modifier-border);
-  background: var(--mcp-swatch, #888);
+  background: var(--cpm-swatch, #888);
   cursor: pointer;
   border-radius: 4px;
 }
 
-.mcp-pickr-tray .mcp-swatch-grid button.mcp-swatch:hover {
+.cpm-pickr-tray .cpm-swatch-grid button.cpm-swatch:hover {
   border-color: var(--text-muted);
 }
 
-.manage-color-palettes .mcp-error {
+.color-palette-manager .cpm-error {
   background: var(--background-primary);
   border: 1px solid var(--text-error, var(--color-red));
   border-radius: 8px;
@@ -246,11 +246,11 @@
   margin: 12px 0;
 }
 
-.manage-color-palettes .mcp-palette {
+.color-palette-manager .cpm-palette {
   margin: 16px 0;
 }
 
-.manage-color-palettes .mcp-palette-header {
+.color-palette-manager .cpm-palette-header {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -258,29 +258,29 @@
   margin: 0 0 8px;
 }
 
-.manage-color-palettes .mcp-palette-name {
+.color-palette-manager .cpm-palette-name {
   font-weight: 600;
   color: var(--text-normal);
 }
 
-.manage-color-palettes .mcp-palette-link {
+.color-palette-manager .cpm-palette-link {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
   text-decoration: none;
 }
 
-.manage-color-palettes .mcp-palette-link:hover {
+.color-palette-manager .cpm-palette-link:hover {
   color: var(--text-normal);
   text-decoration: underline;
 }
 
-.manage-color-palettes .mcp-view-grid {
+.color-palette-manager .cpm-view-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
   gap: 8px;
 }
 
-.manage-color-palettes button.mcp-view-swatch {
+.color-palette-manager button.cpm-view-swatch {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -298,7 +298,7 @@
   cursor: pointer;
 }
 
-.manage-color-palettes .mcp-view-swatch {
+.color-palette-manager .cpm-view-swatch {
   border: 1px solid var(--background-modifier-border);
   border-radius: 6px;
   overflow: hidden;
@@ -306,14 +306,14 @@
   min-width: 0;
 }
 
-.manage-color-palettes .mcp-view-fill {
+.color-palette-manager .cpm-view-fill {
   height: 48px;
   width: 100%;
   flex: 0 0 auto;
-  background: var(--mcp-swatch, #888);
+  background: var(--cpm-swatch, #888);
 }
 
-.manage-color-palettes .mcp-view-meta {
+.color-palette-manager .cpm-view-meta {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -324,7 +324,7 @@
   min-width: 0;
 }
 
-.manage-color-palettes .mcp-view-name {
+.color-palette-manager .cpm-view-name {
   display: block;
   width: 100%;
   color: var(--text-normal);
@@ -335,7 +335,7 @@
   white-space: nowrap;
 }
 
-.manage-color-palettes .mcp-view-hex {
+.color-palette-manager .cpm-view-hex {
   display: block;
   width: 100%;
   color: var(--text-normal);
@@ -343,7 +343,7 @@
   font-family: var(--font-monospace);
 }
 
-.manage-color-palettes .mcp-view-var {
+.color-palette-manager .cpm-view-var {
   display: block;
   width: 100%;
   background: transparent;
@@ -357,11 +357,11 @@
   cursor: pointer;
 }
 
-.manage-color-palettes .mcp-view-var:hover {
+.color-palette-manager .cpm-view-var:hover {
   color: var(--text-accent);
 }
 
-.manage-color-palettes .mcp-modal-row {
+.color-palette-manager .cpm-modal-row {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -371,7 +371,7 @@
   color: var(--text-normal);
 }
 
-.manage-color-palettes .mcp-modal-swatch {
+.color-palette-manager .cpm-modal-swatch {
   display: inline-block;
   flex: none;
   width: 28px;
@@ -381,19 +381,19 @@
   margin: 0;
   border: 1px solid var(--background-modifier-border);
   border-radius: 4px;
-  background: var(--mcp-swatch,#888);
+  background: var(--cpm-swatch,#888);
   cursor: pointer;
 }
 
 /* Settings controls */
-.manage-color-palettes .mcp-settings-controls {
+.color-palette-manager .cpm-settings-controls {
   display: flex;
   flex-direction: column;
   gap: 8px;
   margin: 12px 0;
 }
 
-.manage-color-palettes .mcp-inline-chips-toggle-row {
+.color-palette-manager .cpm-inline-chips-toggle-row {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -401,16 +401,16 @@
   color: var(--text-normal);
 }
 
-.manage-color-palettes .mcp-inline-chips-toggle {
+.color-palette-manager .cpm-inline-chips-toggle {
   cursor: pointer;
 }
 
-.manage-color-palettes .mcp-settings-filter {
+.color-palette-manager .cpm-settings-filter {
   box-sizing: border-box;
   width: 100%;
 }
 
-.manage-color-palettes .mcp-add-palette-form {
+.color-palette-manager .cpm-add-palette-form {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -418,17 +418,17 @@
   margin: 12px 0;
 }
 
-.manage-color-palettes .mcp-new-palette-name {
+.color-palette-manager .cpm-new-palette-name {
   min-width: 160px;
   flex: 1 1 160px;
 }
 
-.manage-color-palettes .mcp-new-palette-url {
+.color-palette-manager .cpm-new-palette-url {
   min-width: 200px;
   flex: 2 1 200px;
 }
 
-.manage-color-palettes .mcp-add-color-row {
+.color-palette-manager .cpm-add-color-row {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -437,7 +437,7 @@
   border-top: 1px solid var(--background-modifier-border);
 }
 
-.manage-color-palettes .mcp-add-color-picker {
+.color-palette-manager .cpm-add-color-picker {
   width: 36px;
   height: 28px;
   min-width: 36px;
@@ -449,19 +449,19 @@
   cursor: pointer;
 }
 
-.manage-color-palettes .mcp-add-color-hex {
+.color-palette-manager .cpm-add-color-hex {
   min-width: 96px;
   width: 96px;
   font-family: var(--font-monospace);
 }
 
-.manage-color-palettes .mcp-add-color-name {
+.color-palette-manager .cpm-add-color-name {
   min-width: 160px;
   flex: 1 1 160px;
 }
 
 /* Summary mini dots */
-.manage-color-palettes .mcp-summary-dots {
+.color-palette-manager .cpm-summary-dots {
   display: inline-flex;
   flex-wrap: wrap;
   gap: 2px;
@@ -469,7 +469,7 @@
   margin-left: 2px;
 }
 
-.manage-color-palettes .mcp-summary-dot {
+.color-palette-manager .cpm-summary-dot {
   display: inline-block;
   box-sizing: border-box;
   width: 10px;
@@ -479,7 +479,7 @@
 }
 
 /* Palette view strip */
-.manage-color-palettes .mcp-view-strip {
+.color-palette-manager .cpm-view-strip {
   display: flex;
   overflow-x: auto;
   margin: 8px 0 16px;
@@ -487,7 +487,7 @@
   padding-top: 4px;
 }
 
-.manage-color-palettes button.mcp-strip-segment {
+.color-palette-manager button.cpm-strip-segment {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -509,29 +509,29 @@
   transition: transform 0.15s ease;
 }
 
-.manage-color-palettes button.mcp-strip-segment:hover {
+.color-palette-manager button.cpm-strip-segment:hover {
   transform: translateY(-2px);
 }
 
-.manage-color-palettes .mcp-strip-fill {
+.color-palette-manager .cpm-strip-fill {
   display: block;
   height: 56px;
   width: 100%;
   flex: 0 0 auto;
-  background: var(--mcp-swatch, #888);
+  background: var(--cpm-swatch, #888);
 }
 
-.manage-color-palettes .mcp-view-strip .mcp-strip-segment:first-child .mcp-strip-fill {
+.color-palette-manager .cpm-view-strip .cpm-strip-segment:first-child .cpm-strip-fill {
   border-top-left-radius: 6px;
   border-bottom-left-radius: 6px;
 }
 
-.manage-color-palettes .mcp-view-strip .mcp-strip-segment:last-child .mcp-strip-fill {
+.color-palette-manager .cpm-view-strip .cpm-strip-segment:last-child .cpm-strip-fill {
   border-top-right-radius: 6px;
   border-bottom-right-radius: 6px;
 }
 
-.manage-color-palettes .mcp-strip-caption {
+.color-palette-manager .cpm-strip-caption {
   display: block;
   width: 100%;
   box-sizing: border-box;
@@ -544,11 +544,11 @@
 }
 
 /* Copied badge on view swatches */
-.manage-color-palettes .mcp-view-swatch {
+.color-palette-manager .cpm-view-swatch {
   position: relative;
 }
 
-.manage-color-palettes .mcp-copied-badge {
+.color-palette-manager .cpm-copied-badge {
   position: absolute;
   top: 6px;
   right: 6px;
@@ -562,7 +562,7 @@
   pointer-events: none;
 }
 
-.manage-color-palettes .mcp-copy-css-btn {
+.color-palette-manager .cpm-copy-css-btn {
   background: var(--background-secondary);
   border: 1px solid var(--background-modifier-border);
   color: var(--text-muted);
@@ -572,12 +572,12 @@
   cursor: pointer;
 }
 
-.manage-color-palettes .mcp-copy-css-btn:hover {
+.color-palette-manager .cpm-copy-css-btn:hover {
   color: var(--text-normal);
   border-color: var(--text-muted);
 }
 
-.manage-color-palettes .mcp-view-contrast {
+.color-palette-manager .cpm-view-contrast {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
@@ -587,7 +587,7 @@
   color: var(--text-muted);
 }
 
-.manage-color-palettes .mcp-view-contrast .mcp-contrast-pill {
+.color-palette-manager .cpm-view-contrast .cpm-contrast-pill {
   display: inline-block;
   padding: 1px 6px;
   border-radius: 999px;
@@ -598,17 +598,17 @@
 }
 
 /* Inline chips switched off in settings: hide already-rendered chips. */
-body.mcp-inline-chips-off .mcp-inline-chip {
+body.cpm-inline-chips-off .cpm-inline-chip {
   display: none !important;
 }
 
 /* Inline chips in notes (unscoped: chips appear outside palette views) */
-.mcp-inline-chip {
+.cpm-inline-chip {
   display: inline-block;
   width: 0.85em;
   height: 0.85em;
   border-radius: 3px;
-  background: var(--mcp-chip, transparent);
+  background: var(--cpm-chip, transparent);
   vertical-align: -0.1em;
   margin: 0 4px 0 1px;
   cursor: pointer;
@@ -616,19 +616,19 @@ body.mcp-inline-chips-off .mcp-inline-chip {
 }
 
 /* Import / export modals */
-.manage-color-palettes .mcp-import-textarea {
+.color-palette-manager .cpm-import-textarea {
   box-sizing: border-box;
   width: 100%;
   font-family: var(--font-monospace);
   margin: 8px 0;
 }
 
-.manage-color-palettes .mcp-import-preview {
+.color-palette-manager .cpm-import-preview {
   margin: 8px 0;
   color: var(--text-normal);
 }
 
-.manage-color-palettes .mcp-import-format {
+.color-palette-manager .cpm-import-format {
   display: inline-block;
   padding: 2px 8px;
   border-radius: 999px;
@@ -639,14 +639,14 @@ body.mcp-inline-chips-off .mcp-inline-chip {
   text-transform: capitalize;
 }
 
-.manage-color-palettes .mcp-import-swatches {
+.color-palette-manager .cpm-import-swatches {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   margin: 8px 0;
 }
 
-.manage-color-palettes .mcp-import-swatch {
+.color-palette-manager .cpm-import-swatch {
   display: inline-block;
   width: 24px;
   height: 24px;
@@ -654,19 +654,19 @@ body.mcp-inline-chips-off .mcp-inline-chip {
   border: 1px solid var(--background-modifier-border);
 }
 
-.manage-color-palettes .mcp-import-count {
+.color-palette-manager .cpm-import-count {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
 }
 
-.manage-color-palettes .mcp-import-warnings {
+.color-palette-manager .cpm-import-warnings {
   display: block;
   margin-top: 6px;
   color: var(--text-error, var(--color-red));
   font-size: var(--font-ui-smaller);
 }
 
-.manage-color-palettes .mcp-import-target-label {
+.color-palette-manager .cpm-import-target-label {
   display: block;
   margin: 12px 0 4px;
   color: var(--text-muted);
@@ -674,28 +674,28 @@ body.mcp-inline-chips-off .mcp-inline-chip {
   font-weight: 600;
 }
 
-.manage-color-palettes .mcp-import-target-select,
-.manage-color-palettes .mcp-export-palette-select,
-.manage-color-palettes .mcp-export-format-select {
+.color-palette-manager .cpm-import-target-select,
+.color-palette-manager .cpm-export-palette-select,
+.color-palette-manager .cpm-export-format-select {
   box-sizing: border-box;
   width: 100%;
   margin: 4px 0 8px;
 }
 
-.manage-color-palettes .mcp-import-new-fields {
+.color-palette-manager .cpm-import-new-fields {
   display: flex;
   flex-direction: column;
   gap: 8px;
   margin: 8px 0;
 }
 
-.manage-color-palettes .mcp-import-name,
-.manage-color-palettes .mcp-import-url {
+.color-palette-manager .cpm-import-name,
+.color-palette-manager .cpm-import-url {
   box-sizing: border-box;
   width: 100%;
 }
 
-.manage-color-palettes .mcp-export-preview {
+.color-palette-manager .cpm-export-preview {
   box-sizing: border-box;
   width: 100%;
   max-height: 320px;
@@ -712,7 +712,7 @@ body.mcp-inline-chips-off .mcp-inline-chip {
   color: var(--text-normal);
 }
 
-.manage-color-palettes .mcp-modal-actions {
+.color-palette-manager .cpm-modal-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -721,7 +721,7 @@ body.mcp-inline-chips-off .mcp-inline-chip {
 }
 
 /* Pickr tray active swatch */
-.mcp-pickr-tray .mcp-swatch-grid button.mcp-swatch.is-active {
+.cpm-pickr-tray .cpm-swatch-grid button.cpm-swatch.is-active {
   outline: 2px solid var(--interactive-accent);
   outline-offset: 1px;
 }

@@ -71,15 +71,15 @@ beforeEach(() => {
 describe("settings tab: summary dots", () => {
   it("renders one dot per color", () => {
     const { tab } = makeTab(baseSnapshot());
-    const dots = tab.containerEl.querySelectorAll(".mcp-summary-dot");
+    const dots = tab.containerEl.querySelectorAll(".cpm-summary-dot");
     // First palette has 3 colors, second has 1.
     const firstDots = tab.containerEl.querySelectorAll(
-      ".mcp-palette-block .mcp-summary-dots .mcp-summary-dot",
+      ".cpm-palette-block .cpm-summary-dots .cpm-summary-dot",
     );
     expect(firstDots.length).toBe(4);
     expect(dots.length).toBeGreaterThanOrEqual(3);
     const firstPaletteDots =
-      tab.containerEl.querySelectorAll(".mcp-palette-block")[0].querySelectorAll(".mcp-summary-dot");
+      tab.containerEl.querySelectorAll(".cpm-palette-block")[0].querySelectorAll(".cpm-summary-dot");
     expect(firstPaletteDots.length).toBe(3);
     expect((firstPaletteDots[0] as HTMLElement).title).toBe("Klein blue");
   });
@@ -100,7 +100,7 @@ describe("settings tab: summary dots", () => {
       ],
     };
     const { tab } = makeTab(snapshot);
-    const dots = tab.containerEl.querySelectorAll(".mcp-summary-dot");
+    const dots = tab.containerEl.querySelectorAll(".cpm-summary-dot");
     expect(dots.length).toBe(12);
   });
 });
@@ -109,7 +109,7 @@ describe("settings tab: open state", () => {
   it("opens the first palette by default and keeps others closed", () => {
     const { tab } = makeTab(baseSnapshot());
     const blocks = tab.containerEl.querySelectorAll<HTMLDetailsElement>(
-      ".mcp-palette-block",
+      ".cpm-palette-block",
     );
     expect(blocks).toHaveLength(2);
     expect(blocks[0].open).toBe(true);
@@ -119,26 +119,26 @@ describe("settings tab: open state", () => {
   it("a newly added palette renders open after re-render", async () => {
     const { tab } = makeTab(baseSnapshot());
     const nameInput = tab.containerEl.querySelector<HTMLInputElement>(
-      ".mcp-new-palette-name",
+      ".cpm-new-palette-name",
     )!;
     nameInput.value = "Fresh palette";
     tab.containerEl
-      .querySelector<HTMLButtonElement>(".mcp-add-palette-button")!
+      .querySelector<HTMLButtonElement>(".cpm-add-palette-button")!
       .click();
     await Promise.resolve();
     const blocks = tab.containerEl.querySelectorAll<HTMLDetailsElement>(
-      ".mcp-palette-block",
+      ".cpm-palette-block",
     );
     expect(blocks).toHaveLength(3);
     expect(blocks[2].open).toBe(true);
     // Open state survives a further full re-render.
     tab.render();
     tab.containerEl
-      .querySelectorAll<HTMLDetailsElement>(".mcp-palette-block")[2]
+      .querySelectorAll<HTMLDetailsElement>(".cpm-palette-block")[2]
       .open;
     expect(
       tab.containerEl.querySelectorAll<HTMLDetailsElement>(
-        ".mcp-palette-block",
+        ".cpm-palette-block",
       )[2].open,
     ).toBe(true);
   });
@@ -148,7 +148,7 @@ describe("settings tab: filter", () => {
   it("filters palettes by color and keeps the filter input node", () => {
     const { tab } = makeTab(baseSnapshot());
     const filterBefore = tab.containerEl.querySelector<HTMLInputElement>(
-      ".mcp-settings-filter",
+      ".cpm-settings-filter",
     );
     expect(filterBefore).not.toBeNull();
 
@@ -156,15 +156,15 @@ describe("settings tab: filter", () => {
     filterBefore!.dispatchEvent(new Event("input", { bubbles: true }));
 
     const filterAfter = tab.containerEl.querySelector<HTMLInputElement>(
-      ".mcp-settings-filter",
+      ".cpm-settings-filter",
     );
     expect(filterAfter).toBe(filterBefore);
     expect(filterAfter!.value).toBe("klein");
 
-    const blocks = tab.containerEl.querySelectorAll(".mcp-palette-block");
+    const blocks = tab.containerEl.querySelectorAll(".cpm-palette-block");
     expect(blocks.length).toBe(1);
     const visibleNames = Array.from(
-      tab.containerEl.querySelectorAll<HTMLInputElement>(".mcp-color-name-input"),
+      tab.containerEl.querySelectorAll<HTMLInputElement>(".cpm-color-name-input"),
     ).map((el) => el.value);
     expect(visibleNames).toEqual(["Klein blue"]);
     expect((blocks[0] as HTMLDetailsElement).open).toBe(true);
@@ -173,12 +173,12 @@ describe("settings tab: filter", () => {
   it("shows all colors when the palette name matches", () => {
     const { tab } = makeTab(baseSnapshot());
     const filter = tab.containerEl.querySelector<HTMLInputElement>(
-      ".mcp-settings-filter",
+      ".cpm-settings-filter",
     )!;
     filter.value = "personal";
     filter.dispatchEvent(new Event("input", { bubbles: true }));
     const visibleNames = Array.from(
-      tab.containerEl.querySelectorAll<HTMLInputElement>(".mcp-color-name-input"),
+      tab.containerEl.querySelectorAll<HTMLInputElement>(".cpm-color-name-input"),
     ).map((el) => el.value);
     expect(visibleNames).toEqual(["Klein blue", "Punch", "Cream"]);
   });
@@ -193,7 +193,7 @@ describe("settings tab: inline chips toggle", () => {
     };
     const { tab } = makeTab(baseSnapshot(), plugin);
     const toggle = tab.containerEl.querySelector<HTMLInputElement>(
-      ".mcp-inline-chips-toggle",
+      ".cpm-inline-chips-toggle",
     );
     expect(toggle).not.toBeNull();
     expect(toggle!.checked).toBe(true);
@@ -211,13 +211,13 @@ describe("settings tab: add palette form", () => {
   it("creates a palette with a slugified id from the typed name", async () => {
     const { tab, store } = makeTab(baseSnapshot());
     const nameInput = tab.containerEl.querySelector<HTMLInputElement>(
-      ".mcp-new-palette-name",
+      ".cpm-new-palette-name",
     );
     expect(nameInput).not.toBeNull();
     nameInput!.value = "My Cool Palette";
 
     const addBtn = tab.containerEl.querySelector<HTMLButtonElement>(
-      ".mcp-add-palette-button",
+      ".cpm-add-palette-button",
     );
     expect(addBtn).not.toBeNull();
     addBtn!.click();
@@ -233,7 +233,7 @@ describe("settings tab: add palette form", () => {
   it("defaults to New palette when the name is empty", async () => {
     const { tab, store } = makeTab(baseSnapshot());
     tab.containerEl
-      .querySelector<HTMLButtonElement>(".mcp-add-palette-button")!
+      .querySelector<HTMLButtonElement>(".cpm-add-palette-button")!
       .click();
     await new Promise((r) => setTimeout(r, 0));
     const saved = lastSaved(store);
@@ -247,10 +247,10 @@ describe("settings tab: add color row", () => {
   it("adds a color with a slugified id from the typed name and hex", async () => {
     const { tab, store } = makeTab(baseSnapshot());
     const nameInput = tab.containerEl.querySelector<HTMLInputElement>(
-      ".mcp-add-color-name",
+      ".cpm-add-color-name",
     )!;
     const hexInput = tab.containerEl.querySelector<HTMLInputElement>(
-      ".mcp-add-color-hex",
+      ".cpm-add-color-hex",
     )!;
     expect(nameInput).not.toBeNull();
     expect(hexInput).not.toBeNull();
@@ -258,7 +258,7 @@ describe("settings tab: add color row", () => {
     hexInput.value = "#FF6600";
 
     tab.containerEl
-      .querySelector<HTMLButtonElement>(".mcp-add-color-button")!
+      .querySelector<HTMLButtonElement>(".cpm-add-color-button")!
       .click();
     await new Promise((r) => setTimeout(r, 0));
 
@@ -273,7 +273,7 @@ describe("settings tab: add color row", () => {
   it("creates a New color when the name is empty", async () => {
     const { tab, store } = makeTab(baseSnapshot());
     tab.containerEl
-      .querySelector<HTMLButtonElement>(".mcp-add-color-button")!
+      .querySelector<HTMLButtonElement>(".cpm-add-color-button")!
       .click();
     await new Promise((r) => setTimeout(r, 0));
     const saved = lastSaved(store);
@@ -289,22 +289,22 @@ describe("import modal", () => {
     modal.open();
 
     const textarea = modal.contentEl.querySelector<HTMLTextAreaElement>(
-      ".mcp-import-textarea",
+      ".cpm-import-textarea",
     )!;
     expect(textarea).not.toBeNull();
     textarea.value = "https://coolors.co/002fa7-ff6600-ffffff";
     textarea.dispatchEvent(new Event("input", { bubbles: true }));
 
-    const pill = modal.contentEl.querySelector(".mcp-import-format");
+    const pill = modal.contentEl.querySelector(".cpm-import-format");
     expect(pill?.textContent).toBe("coolors");
-    expect(modal.contentEl.querySelectorAll(".mcp-import-swatch").length).toBe(3);
+    expect(modal.contentEl.querySelectorAll(".cpm-import-swatch").length).toBe(3);
 
     const nameInput = modal.contentEl.querySelector<HTMLInputElement>(
-      ".mcp-import-name",
+      ".cpm-import-name",
     )!;
     nameInput.value = "Coolors Pick";
     const importBtn = modal.contentEl.querySelector<HTMLButtonElement>(
-      ".mcp-import-confirm",
+      ".cpm-import-confirm",
     )!;
     expect(importBtn.disabled).toBe(false);
     importBtn.click();
@@ -326,14 +326,14 @@ describe("import modal", () => {
     const modal = new ImportPaletteModal({}, store);
     modal.open();
     const textarea = modal.contentEl.querySelector<HTMLTextAreaElement>(
-      ".mcp-import-textarea",
+      ".cpm-import-textarea",
     )!;
     textarea.value = '[{"name": "Klein blue", "hex": "#002FA7"}]';
     textarea.dispatchEvent(new Event("input", { bubbles: true }));
     expect(
-      modal.contentEl.querySelector(".mcp-import-format")?.textContent,
+      modal.contentEl.querySelector(".cpm-import-format")?.textContent,
     ).toBe("json");
-    expect(modal.contentEl.querySelectorAll(".mcp-import-swatch").length).toBe(1);
+    expect(modal.contentEl.querySelectorAll(".cpm-import-swatch").length).toBe(1);
   });
 
   it("keeps Import disabled for empty or invalid input", () => {
@@ -341,12 +341,12 @@ describe("import modal", () => {
     const modal = new ImportPaletteModal({}, store);
     modal.open();
     const importBtn = modal.contentEl.querySelector<HTMLButtonElement>(
-      ".mcp-import-confirm",
+      ".cpm-import-confirm",
     )!;
     expect(importBtn.disabled).toBe(true);
 
     const textarea = modal.contentEl.querySelector<HTMLTextAreaElement>(
-      ".mcp-import-textarea",
+      ".cpm-import-textarea",
     )!;
     textarea.value = "no colors here at all";
     textarea.dispatchEvent(new Event("input", { bubbles: true }));
@@ -361,12 +361,12 @@ describe("export modal", () => {
     modal.open();
 
     const preview = modal.contentEl.querySelector<HTMLElement>(
-      ".mcp-export-preview",
+      ".cpm-export-preview",
     )!;
     expect(preview.textContent).toContain("--palette-");
 
     const formatSelect = modal.contentEl.querySelector<HTMLSelectElement>(
-      ".mcp-export-format-select",
+      ".cpm-export-format-select",
     )!;
     formatSelect.value = "python";
     formatSelect.dispatchEvent(new Event("change", { bubbles: true }));
@@ -379,13 +379,13 @@ describe("export modal", () => {
     modal.open();
 
     const paletteSelect = modal.contentEl.querySelector<HTMLSelectElement>(
-      ".mcp-export-palette-select",
+      ".cpm-export-palette-select",
     )!;
     paletteSelect.value = "garden";
     paletteSelect.dispatchEvent(new Event("change", { bubbles: true }));
 
     const preview = modal.contentEl.querySelector<HTMLElement>(
-      ".mcp-export-preview",
+      ".cpm-export-preview",
     )!;
     expect(preview.textContent).toContain("--palette-garden-");
     expect(preview.textContent).not.toContain("--palette-personal-");

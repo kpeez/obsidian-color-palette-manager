@@ -538,8 +538,8 @@ export class StyleSettingsBridge {
       // Keep the active highlight in sync when the user edits the color
       // through Pickr itself. One watcher per app element.
       const appEl = app as unknown as HTMLElement;
-      if (appEl.dataset && !appEl.dataset.mcpActiveWatched) {
-        appEl.dataset.mcpActiveWatched = "true";
+      if (appEl.dataset && !appEl.dataset.cpmActiveWatched) {
+        appEl.dataset.cpmActiveWatched = "true";
         app.addEventListener(
           "input",
           () => {
@@ -670,16 +670,16 @@ export class StyleSettingsBridge {
     if (existing) return existing;
 
     const tray = doc.createElement("div");
-    tray.className = "mcp-pickr-tray";
+    tray.className = "cpm-pickr-tray";
 
     const header = doc.createElement("div");
-    header.className = "mcp-tray-header";
+    header.className = "cpm-tray-header";
 
     const select = doc.createElement("select");
-    select.className = "mcp-palette-select";
+    select.className = "cpm-palette-select";
 
     const search = doc.createElement("input");
-    search.className = "mcp-search";
+    search.className = "cpm-search";
     search.type = "text";
     search.placeholder = "Filter...";
     // Never autofocus the search input.
@@ -688,11 +688,11 @@ export class StyleSettingsBridge {
     header.appendChild(search);
 
     const hoverLabel = doc.createElement("div");
-    hoverLabel.className = "mcp-hover-label";
+    hoverLabel.className = "cpm-hover-label";
     hoverLabel.textContent = HOVER_HINT;
 
     const grid = doc.createElement("div");
-    grid.className = "mcp-swatch-grid";
+    grid.className = "cpm-swatch-grid";
 
     tray.appendChild(header);
     tray.appendChild(hoverLabel);
@@ -719,7 +719,7 @@ export class StyleSettingsBridge {
         const key = (event as KeyboardEvent).key;
         if (key === "Enter") {
           const first = nodes.gridEl.querySelector(
-            "button.mcp-swatch",
+            "button.cpm-swatch",
           ) as HTMLElement | null;
           const hex = first?.dataset.hex;
           if (!first || !hex) return;
@@ -747,20 +747,20 @@ export class StyleSettingsBridge {
       },
       onGridHover: (event: Event) => {
         const target = event.target as Element | null;
-        const swatch = target?.closest?.("button.mcp-swatch") as HTMLElement | null;
+        const swatch = target?.closest?.("button.cpm-swatch") as HTMLElement | null;
         if (swatch) {
           hoverLabel.textContent = swatch.dataset.label ?? HOVER_HINT;
         }
       },
       onGridLeave: (event: Event) => {
         const target = event.target as Element | null;
-        if (target?.closest?.("button.mcp-swatch")) {
+        if (target?.closest?.("button.cpm-swatch")) {
           hoverLabel.textContent = this.defaultHoverLabel(nodes.activeHex);
         }
       },
       onGridClick: (event: Event) => {
         const target = event.target as Element | null;
-        const swatch = target?.closest?.("button.mcp-swatch") as HTMLElement | null;
+        const swatch = target?.closest?.("button.cpm-swatch") as HTMLElement | null;
         const hex = swatch?.dataset.hex;
         if (!swatch || !hex) return;
         const appEl =
@@ -777,7 +777,7 @@ export class StyleSettingsBridge {
       },
       onGridContextMenu: (event: Event) => {
         const target = event.target as Element | null;
-        const swatch = target?.closest?.("button.mcp-swatch") as HTMLElement | null;
+        const swatch = target?.closest?.("button.cpm-swatch") as HTMLElement | null;
         if (!swatch) return;
         const hex = swatch.dataset.hex;
         if (!hex) return;
@@ -914,8 +914,8 @@ export class StyleSettingsBridge {
         }
         const swatch = doc.createElement("button");
         swatch.type = "button";
-        swatch.className = "mcp-swatch";
-        swatch.style.setProperty("--mcp-swatch", color.hex);
+        swatch.className = "cpm-swatch";
+        swatch.style.setProperty("--cpm-swatch", color.hex);
         const label = `${color.name} · ${color.hex}`;
         swatch.title = label;
         swatch.setAttribute("aria-label", `${color.name} ${color.hex}`);

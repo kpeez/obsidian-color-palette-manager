@@ -136,7 +136,7 @@ describe("review fixes: palette-view and modal", () => {
     expect(el.textContent).toContain("Klein blue");
     expect(el.textContent).toContain("#002FA7");
     expect(el.textContent).toContain("--palette-personal-klein-blue");
-    const swatch = el.querySelector(".mcp-view-swatch");
+    const swatch = el.querySelector(".cpm-view-swatch");
     expect(swatch).not.toBeNull();
     swatch!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     await new Promise((r) => setTimeout(r, 0));
@@ -158,7 +158,7 @@ describe("review fixes: palette-view and modal", () => {
     expect(choices).toHaveLength(1);
     expect(choices[0].cssVar).toBe("--palette-personal-klein-blue");
     expect(modal.getItems()).toHaveLength(1);
-    expect(modal.containerEl.classList.contains("manage-color-palettes")).toBe(true);
+    expect(modal.containerEl.classList.contains("color-palette-manager")).toBe(true);
   });
 
   it("reports clipboard failure instead of false success", async () => {
@@ -178,7 +178,7 @@ describe("review fixes: palette-view and modal", () => {
     const el = document.createElement("div");
     const child = new PaletteViewChild(el, "", fakeStore() as never);
     child.onload();
-    const swatch = el.querySelector(".mcp-view-swatch");
+    const swatch = el.querySelector(".cpm-view-swatch");
     swatch!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     await new Promise((r) => setTimeout(r, 0));
     expect(noticeMessages().join("\n")).toContain("Could not copy #002FA7");
@@ -197,7 +197,7 @@ describe("independent review fixes: settings tab", () => {
     tab.containerEl = document.createElement("div");
     tab.display();
 
-    const colorInput = tab.containerEl.querySelector<HTMLInputElement>(".mcp-color-input");
+    const colorInput = tab.containerEl.querySelector<HTMLInputElement>(".cpm-color-input");
     expect(colorInput).not.toBeNull();
     colorInput!.value = "#123456";
     colorInput!.dispatchEvent(new Event("input", { bubbles: true }));
@@ -220,7 +220,7 @@ describe("independent review fixes: settings tab", () => {
     tab.display();
     expect(loadSpy).toHaveBeenCalledTimes(1);
 
-    const delBtn = tab.containerEl.querySelector<HTMLButtonElement>(".mcp-delete-color-button");
+    const delBtn = tab.containerEl.querySelector<HTMLButtonElement>(".cpm-delete-color-button");
     expect(delBtn).not.toBeNull();
     delBtn!.click();
     expect(delBtn!.textContent).toBe("Confirm?");

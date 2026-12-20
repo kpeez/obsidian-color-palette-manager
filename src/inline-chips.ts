@@ -30,7 +30,7 @@ export interface InlineColorToken {
 const VAR_PATTERN = /--palette-[a-z][a-z0-9-]*-[a-z][a-z0-9-]*/g;
 const HEX_PATTERN = /#[0-9a-fA-F]{6}(?![0-9a-fA-F])/g;
 const SKIP_SELECTOR =
-  "pre, .palette-view, .manage-color-palettes, a, .mcp-inline-chip";
+  "pre, .palette-view, .color-palette-manager, a, .cpm-inline-chip";
 
 interface SnapshotColor {
   name: string;
@@ -250,9 +250,9 @@ export function createInlineChipsPostProcessor(
           );
         }
         const chip = doc.createElement("span");
-        chip.className = "mcp-inline-chip";
+        chip.className = "cpm-inline-chip";
         chip.style.setProperty(
-          "--mcp-chip",
+          "--cpm-chip",
           token.cssVar ? `var(${token.cssVar}, ${token.hex})` : token.hex,
         );
         chip.title = chipTitle(token);
@@ -299,8 +299,8 @@ export class ColorChipWidget extends WidgetType {
   toDOM(_view: EditorView): HTMLElement {
     const doc = _view.dom.ownerDocument ?? document;
     const chip = doc.createElement("span");
-    chip.className = "mcp-inline-chip cm-chip";
-    chip.style.setProperty("--mcp-chip", this.hex);
+    chip.className = "cpm-inline-chip cm-chip";
+    chip.style.setProperty("--cpm-chip", this.hex);
     chip.title = this.title;
     chip.dataset.copy = this.copyText;
     chip.addEventListener("click", (event: MouseEvent) => {
