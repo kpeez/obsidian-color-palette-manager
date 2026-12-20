@@ -1,42 +1,7 @@
+# Bundled default palettes for Color Palette Manager.
+# Includes Flexoki by Steph Ango (MIT License): https://stephango.com/flexoki
 version: 1
 palettes:
-  - id: personal
-    name: Personal picks
-    colors:
-      - id: plotly-purple
-        name: Plotly purple
-        hex: "#656EF2"
-      - id: shap-blue
-        name: SHAP blue
-        hex: "#3C89F3"
-      - id: amethyst
-        name: Amethyst
-        hex: "#8E81C3"
-      - id: dodger-blue
-        name: Dodger blue
-        hex: "#1E90FF"
-      - id: meta-blue
-        name: Meta blue
-        hex: "#0081FB"
-      - id: klein-blue
-        name: Klein blue
-        hex: "#002FA7"
-      - id: linen
-        name: Linen
-        hex: "#FFF4E9"
-      - id: teal-cyan
-        name: Teal / cyan
-        hex: "#4EC8DE"
-      - id: slate
-        name: Slate
-        hex: "#576E79"
-      - id: aqua-blue-2027
-        name: Pantone 2027 Aqua Blue
-        hex: "#7BC4C4"
-      - id: cloud-dancer-2026
-        name: Pantone 2026 Cloud Dancer
-        hex: "#F0EEE9"
-
   - id: flexoki
     name: Flexoki
     url: https://stephango.com/flexoki
@@ -135,167 +100,36 @@ palettes:
         name: Magenta 400
         hex: "#CE5D97"
 
-  - id: eds
-    name: The Economist Design System
-    url: https://design-system.economist.com/foundations/colour/palettes
+  - id: starter
+    name: Starter
     colors:
-      - id: economist-red
-        name: Economist Red
-        hex: "#E3120B"
-      - id: economist-red-60
-        name: Economist Red 60
-        hex: "#F6423C"
-      - id: chicago-20
-        name: Chicago 20
-        hex: "#141F52"
-      - id: chicago-30
-        name: Chicago 30
-        hex: "#1F2E7A"
-      - id: chicago-45
-        name: Chicago 45
-        hex: "#2E45B8"
-      - id: chicago-55
-        name: Chicago 55
-        hex: "#475ED1"
-      - id: chicago-90
-        name: Chicago 90
-        hex: "#D6DBF5"
-      - id: chicago-95
-        name: Chicago 95
-        hex: "#EBEDFA"
-      - id: hong-kong-45
-        name: Hong Kong 45
-        hex: "#1DC9A4"
-      - id: hong-kong-55
-        name: Hong Kong 55
-        hex: "#36E2BD"
-      - id: hong-kong-90
-        name: Hong Kong 90
-        hex: "#D2F9F0"
-      - id: hong-kong-95
-        name: Hong Kong 95
-        hex: "#E9FCF8"
-      - id: tokyo-45
-        name: Tokyo 45
-        hex: "#C91D42"
-      - id: tokyo-55
-        name: Tokyo 55
-        hex: "#E2365B"
-      - id: tokyo-90
-        name: Tokyo 90
-        hex: "#F9D2DB"
-      - id: tokyo-95
-        name: Tokyo 95
-        hex: "#FCE9ED"
-      - id: singapore-55
-        name: Singapore 55
-        hex: "#F97A1F"
-      - id: singapore-65
-        name: Singapore 65
-        hex: "#FB9851"
-      - id: singapore-75
-        name: Singapore 75
-        hex: "#FCB583"
-      - id: singapore-90
-        name: Singapore 90
-        hex: "#FEE1CD"
-      - id: new-york-55
-        name: New York 55
-        hex: "#F9C31F"
-      - id: new-york-65
-        name: New York 65
-        hex: "#FBD051"
-      - id: new-york-75
-        name: New York 75
-        hex: "#FCDE83"
-      - id: new-york-90
-        name: New York 90
-        hex: "#FEF2CD"
-      - id: london-5
-        name: London 5
-        hex: "#0D0D0D"
-      - id: london-10
-        name: London 10
-        hex: "#1A1A1A"
-      - id: london-20
-        name: London 20
-        hex: "#333333"
-      - id: london-35
-        name: London 35
-        hex: "#595959"
-      - id: london-70
-        name: London 70
-        hex: "#B3B3B3"
-      - id: london-85
-        name: London 85
-        hex: "#D9D9D9"
-      - id: london-95
-        name: London 95
-        hex: "#F2F2F2"
-      - id: london-100
-        name: London 100
-        hex: "#FFFFFF"
-      - id: los-angeles-85
-        name: Los Angeles 85
-        hex: "#E1DFD0"
-      - id: los-angeles-90
-        name: Los Angeles 90
-        hex: "#EBE9E0"
-      - id: los-angeles-95
-        name: Los Angeles 95
-        hex: "#F5F4EF"
-      - id: paris-85
-        name: Paris 85
-        hex: "#D0E1E1"
-      - id: paris-90
-        name: Paris 90
-        hex: "#E0EBEB"
-      - id: paris-95
-        name: Paris 95
-        hex: "#EFF5F5"
-
-  - id: econ-2017
-    name: The Economist 2017 Charts
-    colors:
-      - id: econ-red
-        name: Econ Red
-        hex: "#E3120B"
-      - id: red
-        name: Red
-        hex: "#DB444B"
-      - id: blue
-        name: Blue
-        hex: "#006BA2"
-      - id: cyan
-        name: Cyan
-        hex: "#3EBCD2"
-      - id: green
-        name: Green
-        hex: "#379A8B"
-      - id: yellow
-        name: Yellow
-        hex: "#EBB434"
-      - id: olive
-        name: Olive
-        hex: "#B4BA39"
-      - id: purple
-        name: Purple
-        hex: "#9A607F"
-      - id: gold
-        name: Gold
-        hex: "#D1B07C"
-      - id: grey
-        name: Grey
-        hex: "#758D99"
-      - id: black
-        name: Black
-        hex: "#0C0C0C"
-      - id: boxes-nav
-        name: Boxes / Nav
-        hex: "#E9EDF0"
-      - id: grid
-        name: Grid
-        hex: "#B7C6CF"
-      - id: text
-        name: Text
-        hex: "#3F5661"
+      - id: ink
+        name: Ink
+        hex: "#1E242B"
+      - id: slate
+        name: Slate
+        hex: "#52606D"
+      - id: paper
+        name: Paper
+        hex: "#F8F9FA"
+      - id: cobalt
+        name: Cobalt
+        hex: "#2563EB"
+      - id: teal
+        name: Teal
+        hex: "#0F766E"
+      - id: forest
+        name: Forest
+        hex: "#15803D"
+      - id: amber
+        name: Amber
+        hex: "#B45309"
+      - id: crimson
+        name: Crimson
+        hex: "#DC2626"
+      - id: indigo
+        name: Indigo
+        hex: "#4F46E5"
+      - id: magenta
+        name: Magenta
+        hex: "#BE185D"

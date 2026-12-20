@@ -48,32 +48,28 @@ describe("parsePalettesYaml defaults", () => {
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
     expect(outcome.snapshot.palettes.map((p) => p.id)).toEqual([
-      "personal",
       "flexoki",
-      "eds",
-      "econ-2017",
+      "starter",
     ]);
-    const personal = outcome.snapshot.palettes[0];
-    expect(personal.colors.find((c) => c.id === "klein-blue")?.hex).toBe("#002FA7");
-    expect(personal.colors).toHaveLength(11);
-    const flexoki = outcome.snapshot.palettes[1];
+    const flexoki = outcome.snapshot.palettes[0];
     expect(flexoki.url).toBe("https://stephango.com/flexoki");
     expect(flexoki.colors).toHaveLength(31);
-    const eds = outcome.snapshot.palettes[2];
-    expect(eds.colors.find((c) => c.id === "economist-red")?.hex).toBe("#E3120B");
-    expect(eds.colors).toHaveLength(38);
-    const econ = outcome.snapshot.palettes[3];
-    expect(econ.colors).toHaveLength(14);
-    expect(econ.colors.find((c) => c.id === "black")?.hex).toBe("#0C0C0C");
+    expect(flexoki.colors.find((c) => c.id === "paper")?.hex).toBe("#FFFCF0");
+    expect(flexoki.colors.find((c) => c.id === "blue-600")?.hex).toBe("#205EA6");
+    const starter = outcome.snapshot.palettes[1];
+    expect(starter.name).toBe("Starter");
+    expect(starter.colors).toHaveLength(10);
+    expect(starter.colors.find((c) => c.id === "ink")?.hex).toBe("#1E242B");
+    expect(starter.colors.find((c) => c.id === "cobalt")?.hex).toBe("#2563EB");
   });
   it("compileCssVars emits vars", () => {
     if (!outcome.ok) throw new Error("bad defaults");
     const css = compileCssVars(outcome.snapshot);
-    expect(css).toContain("--palette-personal-klein-blue: #002FA7;");
+    expect(css).toContain("--palette-starter-cobalt: #2563EB;");
     expect(css).toContain(cssVarFor("flexoki", "paper"));
     expect(css.startsWith(":root")).toBe(true);
-    // total colors 11+31+38+14=94
-    expect(css.match(/--palette-/g)).toHaveLength(94);
+    // total colors 31+10=41
+    expect(css.match(/--palette-/g)).toHaveLength(41);
   });
 });
 
