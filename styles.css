@@ -597,11 +597,6 @@
   white-space: nowrap;
 }
 
-/* Inline chips switched off in settings: hide already-rendered chips. */
-body.cpm-inline-chips-off .cpm-inline-chip {
-  display: none !important;
-}
-
 /* Inline chips in notes (unscoped: chips appear outside palette views) */
 .cpm-inline-chip {
   display: inline-block;
@@ -613,6 +608,11 @@ body.cpm-inline-chips-off .cpm-inline-chip {
   margin: 0 4px 0 1px;
   cursor: pointer;
   border: 1px solid var(--background-modifier-border);
+}
+
+/* Inline chips switched off in settings: hide already-rendered chips. */
+body.cpm-inline-chips-off .cpm-inline-chip.cpm-inline-chip {
+  display: none;
 }
 
 /* Import / export modals */
