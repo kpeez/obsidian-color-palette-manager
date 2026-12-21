@@ -1,7 +1,7 @@
 {
   "id": "color-palette-manager",
   "name": "Color Palette Manager",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "minAppVersion": "1.6.0",
   "description": "Manage named color palettes in YAML, emit live CSS variables, visualize palettes in notes, and pick named swatches inside Style Settings.",
   "author": "Kyle Puhger",
