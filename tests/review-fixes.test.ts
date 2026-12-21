@@ -5,6 +5,12 @@ import type { StorageAdapter } from "../src/store";
 import { PaletteViewChild } from "../src/palette-view";
 import { ColorPickerModal, buildColorChoices } from "../src/color-modal";
 import { PaletteSettingsTab } from "../src/settings-tab";
+import {
+  ExportPaletteModal,
+  ImportPaletteModal,
+} from "../src/import-export-modals";
+import { StyleSettingsBridge } from "../src/style-settings-bridge";
+import { createInlineChipsPostProcessor } from "../src/inline-chips";
 import { Notice, type App } from "obsidian";
 import type { PalettePluginLike } from "../src/settings-tab";
 import type { PaletteSnapshot } from "../src/palettes";
@@ -231,5 +237,78 @@ describe("independent review fixes: settings tab", () => {
     await new Promise((r) => setTimeout(r, 30));
     expect(store.snapshot.palettes[0].colors).toHaveLength(1);
     expect(store.snapshot.palettes[0].colors[0].id).toBe("meta-blue");
+  });
+});
+
+describe("detached popout document ownership", () => {
+  it("creates settings tab, modals, palette view, inline chips, and Pickr tray in the target ownerDocument", async () => {
+    const popoutDoc = document.implementation.createHTMLDocument("popout");
+    expect(popoutDoc).not.toBe(document);
+
+    const initial = `version: 1\npalettes:\n  - id: personal\n    name: Personal\n    colors:\n      - id: klein-blue\n        name: Klein blue\n        hex: "#002FA7"\n`;
+    const adapter = new SlowAdapter({ ".obsidian/palettes.yaml": initial });
+    const store = new PaletteStore(adapter, { configDir: ".obsidian" });
+    await store.load();
+
+    // Settings tab in detached Settings popout window
+    const tab = new PaletteSettingsTab({} as App, {} as PalettePluginLike, store);
+    tab.containerEl = popoutDoc.body.createDiv();
+    tab.display();
+    const filterEl = tab.containerEl.querySelector(".cpm-settings-filter");
+    const colorInput = tab.containerEl.querySelector(".cpm-color-input");
+    expect(filterEl?.ownerDocument).toBe(popoutDoc);
+    expect(colorInput?.ownerDocument).toBe(popoutDoc);
+
+    // Import & Export modals in popout document
+    const importModal = new ImportPaletteModal({} as App, store);
+    importModal.contentEl = popoutDoc.body.createDiv();
+    importModal.open();
+    expect(
+      importModal.contentEl.querySelector(".cpm-import-textarea")?.ownerDocument,
+    ).toBe(popoutDoc);
+    importModal.close();
+
+    const exportModal = new ExportPaletteModal({} as App, store);
+    exportModal.contentEl = popoutDoc.body.createDiv();
+    exportModal.open();
+    expect(
+      exportModal.contentEl.querySelector(".cpm-export-preview")?.ownerDocument,
+    ).toBe(popoutDoc);
+    exportModal.close();
+
+    // Palette view in popout document
+    const pvHost = popoutDoc.body.createDiv();
+    const pvChild = new PaletteViewChild(pvHost, "", store);
+    pvChild.onload();
+    expect(pvHost.querySelector(".cpm-view-swatch")?.ownerDocument).toBe(
+      popoutDoc,
+    );
+
+    // Inline chips post-processor in popout document
+    const noteEl = popoutDoc.body.createDiv();
+    noteEl.createEl("p", { text: "Color #002FA7 here" });
+    createInlineChipsPostProcessor(store, () => true)(noteEl);
+    expect(noteEl.querySelector(".cpm-inline-chip")?.ownerDocument).toBe(
+      popoutDoc,
+    );
+
+    // Style Settings Pickr tray in popout document
+    const container = popoutDoc.body.createDiv({
+      cls: "style-settings-container",
+    });
+    const pcrBtn = container.createEl("button", { cls: "pcr-button" });
+    const pcrApp = popoutDoc.body.createDiv({ cls: "pcr-app visible" });
+    pcrApp.createDiv({ cls: "pcr-interaction" });
+    const bridge = new StyleSettingsBridge(store, {
+      document: popoutDoc,
+      schedule: (cb) => cb(),
+    });
+    bridge.attach();
+    pcrBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    const tray = pcrApp.querySelector(".cpm-pickr-tray");
+    const swatch = pcrApp.querySelector(".cpm-swatch");
+    expect(tray?.ownerDocument).toBe(popoutDoc);
+    expect(swatch?.ownerDocument).toBe(popoutDoc);
+    bridge.destroy();
   });
 });

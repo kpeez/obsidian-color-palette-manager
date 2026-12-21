@@ -51,26 +51,16 @@ function addScopeClass(elm: HTMLElement): void {
   }
 }
 
-function makeEl(doc: Document) {
-  return function el<K extends keyof HTMLElementTagNameMap>(
-    tag: K,
-    className?: string,
-    text?: string,
-  ): HTMLElementTagNameMap[K] {
-    const node = doc.createElement(tag);
-    if (className) node.className = className;
-    if (text !== undefined) node.textContent = text;
-    return node;
-  };
-}
-
 function buttonEl(
-  doc: Document,
+  parent: HTMLElement,
   text: string,
-  className?: string,
+  cls?: string,
 ): HTMLButtonElement {
-  const el = makeEl(doc);
-  const btn = el("button", className, text);
+  const btn = parent.createEl("button", {
+    cls,
+    text,
+    attr: { type: "button" },
+  });
   btn.type = "button";
   return btn;
 }
@@ -101,11 +91,11 @@ export class ImportPaletteModal extends Modal {
     addScopeClass(this.contentEl);
     this.setTitle("Import color palette");
 
-    const doc = this.contentEl.ownerDocument ?? activeDocument;
-    const el = makeEl(doc);
     clearElement(this.contentEl);
 
-    const textarea = el("textarea", "cpm-import-textarea");
+    const textarea = this.contentEl.createEl("textarea", {
+      cls: "cpm-import-textarea",
+    });
     textarea.rows = 8;
     textarea.placeholder = [
       "Paste a Coolors URL, CSS :root snippet, JSON, or lines like:",
@@ -114,53 +104,56 @@ export class ImportPaletteModal extends Modal {
       '[{"name": "Klein blue", "hex": "#002FA7"}]',
       "Klein blue: #002FA7",
     ].join("\n");
-    this.contentEl.appendChild(textarea);
 
-    const previewEl = el("div", "cpm-import-preview");
-    this.contentEl.appendChild(previewEl);
+    const previewEl = this.contentEl.createDiv({ cls: "cpm-import-preview" });
 
     const snapshot = this.snapshot();
 
-    const targetLabel = el("label", "cpm-import-target-label", "Import as");
-    this.contentEl.appendChild(targetLabel);
+    this.contentEl.createEl("label", {
+      cls: "cpm-import-target-label",
+      text: "Import as",
+    });
 
-    const targetSelect = el("select", "cpm-import-target-select");
-    targetSelect.setAttribute("aria-label", "Import target");
-    const newOption = el("option", undefined, "Create new palette");
-    newOption.value = "__new__";
-    targetSelect.appendChild(newOption);
+    const targetSelect = this.contentEl.createEl("select", {
+      cls: "cpm-import-target-select",
+      attr: { "aria-label": "Import target" },
+    });
+    targetSelect.createEl("option", {
+      value: "__new__",
+      text: "Create new palette",
+    });
     for (const palette of snapshot.palettes) {
-      const opt = el("option", undefined, `Add to ${palette.name}`);
-      opt.value = palette.id;
-      targetSelect.appendChild(opt);
+      targetSelect.createEl("option", {
+        value: palette.id,
+        text: `Add to ${palette.name}`,
+      });
     }
     targetSelect.value = "__new__";
-    this.contentEl.appendChild(targetSelect);
 
-    const newFields = el("div", "cpm-import-new-fields");
-    const nameInput = el("input", "cpm-import-name");
-    nameInput.type = "text";
-    nameInput.placeholder = "New palette name";
-    nameInput.setAttribute("aria-label", "New palette name");
-    const urlInput = el("input", "cpm-import-url");
-    urlInput.type = "text";
-    urlInput.placeholder = "URL (optional)";
-    urlInput.setAttribute("aria-label", "URL (optional)");
-    newFields.appendChild(nameInput);
-    newFields.appendChild(urlInput);
-    this.contentEl.appendChild(newFields);
+    const newFields = this.contentEl.createDiv({
+      cls: "cpm-import-new-fields",
+    });
+    const nameInput = newFields.createEl("input", {
+      cls: "cpm-import-name",
+      type: "text",
+      placeholder: "New palette name",
+      attr: { "aria-label": "New palette name" },
+    });
+    const urlInput = newFields.createEl("input", {
+      cls: "cpm-import-url",
+      type: "text",
+      placeholder: "URL (optional)",
+      attr: { "aria-label": "URL (optional)" },
+    });
 
     targetSelect.addEventListener("change", () => {
       newFields.classList.toggle("cpm-hidden", targetSelect.value !== "__new__");
     });
 
-    const actions = el("div", "cpm-modal-actions");
-    const importBtn = buttonEl(doc, "Import", "cpm-import-confirm");
-    const cancelBtn = buttonEl(doc, "Cancel", "cpm-import-cancel");
+    const actions = this.contentEl.createDiv({ cls: "cpm-modal-actions" });
+    const cancelBtn = buttonEl(actions, "Cancel", "cpm-import-cancel");
+    const importBtn = buttonEl(actions, "Import", "cpm-import-confirm");
     cancelBtn.addEventListener("click", () => this.close());
-    actions.appendChild(cancelBtn);
-    actions.appendChild(importBtn);
-    this.contentEl.appendChild(actions);
 
     const updatePreview = () => {
       const raw = textarea.value ?? "";
@@ -183,21 +176,24 @@ export class ImportPaletteModal extends Modal {
       this.preview = preview;
 
       clearElement(previewEl);
-      const pill = el("span", "cpm-import-format", String(preview.format));
-      previewEl.appendChild(pill);
+      previewEl.createSpan({
+        cls: "cpm-import-format",
+        text: String(preview.format),
+      });
 
-      const swatches = el("div", "cpm-import-swatches");
+      const swatches = previewEl.createDiv({ cls: "cpm-import-swatches" });
       for (const color of preview.colors) {
-        const swatch = el("span", "cpm-import-swatch");
+        const swatch = swatches.createSpan({
+          cls: "cpm-import-swatch",
+          title: color.name,
+        });
         swatch.style.background = color.hex;
-        swatch.title = color.name;
-        swatches.appendChild(swatch);
       }
-      previewEl.appendChild(swatches);
 
-      previewEl.appendChild(
-        el("span", "cpm-import-count", `${preview.colors.length} colors`),
-      );
+      previewEl.createSpan({
+        cls: "cpm-import-count",
+        text: `${preview.colors.length} colors`,
+      });
 
       const warnings = preview.warnings ?? [];
       if ((preview.skippedLines ?? 0) > 0 || warnings.length > 0) {
@@ -211,8 +207,10 @@ export class ImportPaletteModal extends Modal {
         if (warnings.length > 3) {
           parts.push(`and ${warnings.length - 3} more warnings`);
         }
-        const span = el("span", "cpm-import-warnings", parts.join(" "));
-        previewEl.appendChild(span);
+        previewEl.createSpan({
+          cls: "cpm-import-warnings",
+          text: parts.join(" "),
+        });
       }
 
       const ready = this.store.state?.kind === "ready";
@@ -325,24 +323,25 @@ export class ExportPaletteModal extends Modal {
     this.setTitle("Export color palettes");
 
     const doc = this.contentEl.ownerDocument ?? activeDocument;
-    const el = makeEl(doc);
     clearElement(this.contentEl);
 
-    const paletteSelect = el("select", "cpm-export-palette-select");
-    paletteSelect.setAttribute("aria-label", "Palette to export");
-    const allOption = el("option", undefined, "All palettes");
-    allOption.value = "";
-    paletteSelect.appendChild(allOption);
+    const paletteSelect = this.contentEl.createEl("select", {
+      cls: "cpm-export-palette-select",
+      attr: { "aria-label": "Palette to export" },
+    });
+    paletteSelect.createEl("option", { value: "", text: "All palettes" });
     for (const palette of this.snapshot().palettes) {
-      const opt = el("option", undefined, palette.name);
-      opt.value = palette.id;
-      paletteSelect.appendChild(opt);
+      paletteSelect.createEl("option", {
+        value: palette.id,
+        text: palette.name,
+      });
     }
     paletteSelect.value = "";
-    this.contentEl.appendChild(paletteSelect);
 
-    const formatSelect = el("select", "cpm-export-format-select");
-    formatSelect.setAttribute("aria-label", "Export format");
+    const formatSelect = this.contentEl.createEl("select", {
+      cls: "cpm-export-format-select",
+      attr: { "aria-label": "Export format" },
+    });
     const formats: Array<[string, string]> = [
       ["css", "CSS :root"],
       ["excalidraw", "Excalidraw palette JSON"],
@@ -350,15 +349,13 @@ export class ExportPaletteModal extends Modal {
       ["python", "Python / Matplotlib dict"],
     ];
     for (const [value, label] of formats) {
-      const opt = el("option", undefined, label);
-      opt.value = value;
-      formatSelect.appendChild(opt);
+      formatSelect.createEl("option", { value, text: label });
     }
     formatSelect.value = "css";
-    this.contentEl.appendChild(formatSelect);
 
-    const previewEl = el("pre", "cpm-export-preview");
-    this.contentEl.appendChild(previewEl);
+    const previewEl = this.contentEl.createEl("pre", {
+      cls: "cpm-export-preview",
+    });
 
     const exporters: Record<
       string,
@@ -392,8 +389,8 @@ export class ExportPaletteModal extends Modal {
       }
     }
 
-    const actions = el("div", "cpm-modal-actions");
-    const copyBtn = buttonEl(doc, "Copy to clipboard", "cpm-export-copy");
+    const actions = this.contentEl.createDiv({ cls: "cpm-modal-actions" });
+    const copyBtn = buttonEl(actions, "Copy to clipboard", "cpm-export-copy");
     copyBtn.addEventListener("click", () => {
       void (async () => {
         const ok = await copyText(previewEl.textContent ?? "", doc);
@@ -402,11 +399,8 @@ export class ExportPaletteModal extends Modal {
         );
       })();
     });
-    const closeBtn = buttonEl(doc, "Close", "cpm-export-close");
+    const closeBtn = buttonEl(actions, "Close", "cpm-export-close");
     closeBtn.addEventListener("click", () => this.close());
-    actions.appendChild(copyBtn);
-    actions.appendChild(closeBtn);
-    this.contentEl.appendChild(actions);
 
     updatePreview();
   }

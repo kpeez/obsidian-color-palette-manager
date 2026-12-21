@@ -1,7 +1,7 @@
 import { Notice, Plugin } from "obsidian";
 import type { EditorView } from "@codemirror/view";
 import defaultsYaml from "./defaults.yaml";
-import { compileCssVars } from "./palettes";
+import { cssVarFor } from "./palettes";
 import type { PaletteSnapshot } from "./palettes";
 import { PaletteStore } from "./store";
 import type { StorageAdapter } from "./store";
@@ -39,7 +39,7 @@ export default class ColorPaletteManagerPlugin extends Plugin {
   }
 
   private applyChipsVisibilityClass(enabled: boolean): void {
-    const docs = new Set<Document>([window.document, ...this.styleEls.keys()]);
+    const docs = new Set<Document>([window.document, ...this.trackedDocs]);
     for (const doc of docs) {
       try {
         doc.body?.classList.toggle("cpm-inline-chips-off", !enabled);
@@ -71,8 +71,8 @@ export default class ColorPaletteManagerPlugin extends Plugin {
     }
   }
   private bridge: StyleSettingsBridge | null = null;
-  private styleEls = new Map<Document, HTMLStyleElement>();
-  private lastCssText = "";
+  private trackedDocs = new Set<Document>();
+  private appliedVars = new Map<string, string>();
   private unsubscribe: (() => void) | null = null;
   private focusTimer: number | null = null;
   private restoreSettingHooks: (() => void) | null = null;
@@ -103,7 +103,7 @@ export default class ColorPaletteManagerPlugin extends Plugin {
     });
     await this.store.load();
 
-    this.ensureStyleEl(window.document);
+    this.attachVarsDoc(window.document);
     this.applyChipsVisibilityClass(this.settings.inlineChips);
 
     this.unsubscribe = this.store.subscribe((state) => {
@@ -119,14 +119,14 @@ export default class ColorPaletteManagerPlugin extends Plugin {
     this.installSettingWindowHooks();
     this.registerEvent(
       this.app.workspace.on("window-open", (_workspaceWindow, win) => {
-        this.ensureStyleEl(win.document);
+        this.attachVarsDoc(win.document);
         this.bridge?.attachDocument(win.document);
       }),
     );
     this.registerEvent(
       this.app.workspace.on("window-close", (_workspaceWindow, win) => {
         this.bridge?.detachDocument(win.document);
-        this.removeStyleEl(win.document);
+        this.detachVarsDoc(win.document);
       }),
     );
 
@@ -220,7 +220,7 @@ export default class ColorPaletteManagerPlugin extends Plugin {
     this.app.workspace.iterateAllLeaves((leaf) => {
       const leafDoc = leaf.view?.containerEl?.ownerDocument;
       if (leafDoc) {
-        this.ensureStyleEl(leafDoc);
+        this.attachVarsDoc(leafDoc);
         this.bridge?.attachDocument(leafDoc);
       }
     });
@@ -243,14 +243,14 @@ export default class ColorPaletteManagerPlugin extends Plugin {
       this.bridge?.detachDocument(this.settingPopoutDoc);
     }
     this.settingPopoutDoc = doc !== mainDoc ? doc : null;
-    this.ensureStyleEl(doc);
+    this.attachVarsDoc(doc);
     this.bridge?.attachDocument(doc);
   }
 
   private detachSettingWindow(): void {
     if (this.settingPopoutDoc && this.settingPopoutDoc !== window.document) {
       this.bridge?.detachDocument(this.settingPopoutDoc);
-      this.removeStyleEl(this.settingPopoutDoc);
+      this.detachVarsDoc(this.settingPopoutDoc);
     }
     this.settingPopoutDoc = null;
   }
@@ -298,27 +298,75 @@ export default class ColorPaletteManagerPlugin extends Plugin {
     };
   }
 
-  private ensureStyleEl(doc: Document): void {
-    if (this.styleEls.has(doc)) return;
-    const el = doc.createElement("style");
-    el.id = "color-palette-manager-vars";
-    el.textContent = this.lastCssText;
-    (doc.head ?? doc.documentElement)?.appendChild(el);
-    this.styleEls.set(doc, el);
+  private attachVarsDoc(doc: Document): void {
+    if (this.trackedDocs.has(doc)) return;
+    this.trackedDocs.add(doc);
+    const rootStyle = doc.documentElement?.style;
+    if (rootStyle) {
+      for (const [name, value] of this.appliedVars) {
+        rootStyle.setProperty(name, value);
+      }
+    }
+    try {
+      doc.body?.classList.toggle(
+        "cpm-inline-chips-off",
+        !this.settings.inlineChips,
+      );
+    } catch {
+      // Document without a body yet; ignore.
+    }
   }
 
-  private removeStyleEl(doc: Document): void {
-    this.styleEls.get(doc)?.remove();
-    this.styleEls.delete(doc);
+  private detachVarsDoc(doc: Document): void {
+    if (!this.trackedDocs.has(doc)) return;
+    const rootStyle = doc.documentElement?.style;
+    if (rootStyle) {
+      for (const name of this.appliedVars.keys()) {
+        rootStyle.removeProperty(name);
+      }
+    }
+    try {
+      doc.body?.classList.remove("cpm-inline-chips-off");
+    } catch {
+      // Ignore if document is already torn down.
+    }
+    this.trackedDocs.delete(doc);
   }
 
   private applyCss(snapshot: PaletteSnapshot): boolean {
-    const css = compileCssVars(snapshot);
-    if (css === this.lastCssText) return false;
-    this.lastCssText = css;
-    for (const el of this.styleEls.values()) {
-      el.textContent = css;
+    const nextVars = new Map<string, string>();
+    for (const palette of snapshot.palettes) {
+      for (const color of palette.colors) {
+        nextVars.set(cssVarFor(palette.id, color.id), color.hex);
+      }
     }
+    if (nextVars.size === this.appliedVars.size) {
+      let identical = true;
+      for (const [name, value] of nextVars) {
+        if (this.appliedVars.get(name) !== value) {
+          identical = false;
+          break;
+        }
+      }
+      if (identical) return false;
+    }
+
+    for (const doc of this.trackedDocs) {
+      const rootStyle = doc.documentElement?.style;
+      if (!rootStyle) continue;
+      for (const name of this.appliedVars.keys()) {
+        if (!nextVars.has(name)) {
+          rootStyle.removeProperty(name);
+        }
+      }
+      for (const [name, value] of nextVars) {
+        if (this.appliedVars.get(name) !== value) {
+          rootStyle.setProperty(name, value);
+        }
+      }
+    }
+
+    this.appliedVars = nextVars;
     this.app.workspace.trigger("css-change");
     return true;
   }
@@ -333,9 +381,11 @@ export default class ColorPaletteManagerPlugin extends Plugin {
     this.unsubscribe = null;
     this.bridge?.destroy();
     this.bridge = null;
-    if (this.styleEls.size > 0) {
-      for (const el of this.styleEls.values()) el.remove();
-      this.styleEls.clear();
+    if (this.trackedDocs.size > 0) {
+      for (const doc of [...this.trackedDocs]) {
+        this.detachVarsDoc(doc);
+      }
+      this.appliedVars.clear();
       this.app.workspace.trigger("css-change");
     }
   }

@@ -1,9 +1,184 @@
 // Minimal Obsidian mock for vitest (jsdom). Only what unit tests need.
-if (
-  typeof document !== "undefined" &&
-  typeof (globalThis as { activeDocument?: Document }).activeDocument === "undefined"
-) {
-  (globalThis as { activeDocument?: Document }).activeDocument = document;
+interface DomElementInfoLike {
+  cls?: string | string[];
+  text?: string | DocumentFragment;
+  attr?: Record<string, string | number | boolean | null>;
+  title?: string;
+  parent?: Node;
+  value?: string;
+  type?: string;
+  prepend?: boolean;
+  placeholder?: string;
+  href?: string;
+}
+
+function applyDomInfo(el: HTMLElement, o?: DomElementInfoLike | string): void {
+  if (!o) return;
+  if (typeof o === "string") {
+    for (const c of o.split(/\s+/)) {
+      if (c) el.classList.add(c);
+    }
+    return;
+  }
+  if (o.cls) {
+    const classes = Array.isArray(o.cls) ? o.cls : o.cls.split(/\s+/);
+    for (const c of classes) {
+      if (c) el.classList.add(c);
+    }
+  }
+  if (o.text !== undefined) {
+    if (typeof o.text === "string") {
+      el.textContent = o.text;
+    } else {
+      el.appendChild(o.text);
+    }
+  }
+  if (o.attr) {
+    for (const [k, v] of Object.entries(o.attr)) {
+      if (v === null || v === undefined || v === false) continue;
+      el.setAttribute(k, v === true ? "" : String(v));
+    }
+  }
+  if (o.title !== undefined) el.title = o.title;
+  if (o.value !== undefined) (el as HTMLInputElement).value = o.value;
+  if (o.type !== undefined) (el as HTMLInputElement).type = o.type;
+  if (o.placeholder !== undefined) {
+    (el as HTMLInputElement).placeholder = o.placeholder;
+  }
+  if (o.href !== undefined) (el as HTMLAnchorElement).href = o.href;
+}
+
+function createEl<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  o?: DomElementInfoLike | string,
+  callback?: (el: HTMLElementTagNameMap[K]) => void,
+): HTMLElementTagNameMap[K] {
+  const parent = typeof o === "object" && o !== null ? o.parent : undefined;
+  const doc =
+    parent?.ownerDocument ??
+    (globalThis as { activeDocument?: Document }).activeDocument ??
+    document;
+  const el = doc.createElement(tag);
+  applyDomInfo(el, o);
+  callback?.(el);
+  if (parent) {
+    if (typeof o === "object" && o !== null && o.prepend && parent.firstChild) {
+      parent.insertBefore(el, parent.firstChild);
+    } else {
+      parent.appendChild(el);
+    }
+  }
+  return el;
+}
+
+function createDiv(
+  o?: DomElementInfoLike | string,
+  callback?: (el: HTMLDivElement) => void,
+): HTMLDivElement {
+  return createEl("div", o, callback);
+}
+
+function createSpan(
+  o?: DomElementInfoLike | string,
+  callback?: (el: HTMLSpanElement) => void,
+): HTMLSpanElement {
+  return createEl("span", o, callback);
+}
+
+function createFragment(
+  callback?: (el: DocumentFragment) => void,
+): DocumentFragment {
+  const doc =
+    (globalThis as { activeDocument?: Document }).activeDocument ?? document;
+  const frag = doc.createDocumentFragment();
+  callback?.(frag);
+  return frag;
+}
+
+if (typeof document !== "undefined") {
+  const g = globalThis as Record<string, unknown>;
+  if (typeof g.activeDocument === "undefined") {
+    g.activeDocument = document;
+  }
+  if (typeof g.createEl === "undefined") g.createEl = createEl;
+  if (typeof g.createDiv === "undefined") g.createDiv = createDiv;
+  if (typeof g.createSpan === "undefined") g.createSpan = createSpan;
+  if (typeof g.createFragment === "undefined") {
+    g.createFragment = createFragment;
+  }
+
+  const nodeProto = Node.prototype as unknown as Record<string, unknown>;
+  if (typeof nodeProto.createEl !== "function") {
+    nodeProto.createEl = function <K extends keyof HTMLElementTagNameMap>(
+      this: Node,
+      tag: K,
+      o?: DomElementInfoLike | string,
+      callback?: (el: HTMLElementTagNameMap[K]) => void,
+    ): HTMLElementTagNameMap[K] {
+      const info: DomElementInfoLike =
+        typeof o === "string" ? { cls: o, parent: this } : { ...o, parent: this };
+      return createEl(tag, info, callback);
+    };
+  }
+  if (typeof nodeProto.createDiv !== "function") {
+    nodeProto.createDiv = function (
+      this: Node,
+      o?: DomElementInfoLike | string,
+      callback?: (el: HTMLDivElement) => void,
+    ): HTMLDivElement {
+      const info: DomElementInfoLike =
+        typeof o === "string" ? { cls: o, parent: this } : { ...o, parent: this };
+      return createDiv(info, callback);
+    };
+  }
+  if (typeof nodeProto.createSpan !== "function") {
+    nodeProto.createSpan = function (
+      this: Node,
+      o?: DomElementInfoLike | string,
+      callback?: (el: HTMLSpanElement) => void,
+    ): HTMLSpanElement {
+      const info: DomElementInfoLike =
+        typeof o === "string" ? { cls: o, parent: this } : { ...o, parent: this };
+      return createSpan(info, callback);
+    };
+  }
+  if (typeof nodeProto.empty !== "function") {
+    nodeProto.empty = function (this: Node): void {
+      while (this.firstChild) this.removeChild(this.firstChild);
+    };
+  }
+
+  const elProto = Element.prototype as unknown as Record<string, unknown>;
+  if (typeof elProto.addClass !== "function") {
+    elProto.addClass = function (this: Element, ...classes: string[]): void {
+      for (const cls of classes) {
+        for (const c of cls.split(/\s+/)) {
+          if (c) this.classList.add(c);
+        }
+      }
+    };
+  }
+  if (typeof elProto.removeClass !== "function") {
+    elProto.removeClass = function (this: Element, ...classes: string[]): void {
+      for (const cls of classes) {
+        for (const c of cls.split(/\s+/)) {
+          if (c) this.classList.remove(c);
+        }
+      }
+    };
+  }
+  if (typeof elProto.toggleClass !== "function") {
+    elProto.toggleClass = function (
+      this: Element,
+      classes: string | string[],
+      value: boolean,
+    ): void {
+      const list = Array.isArray(classes) ? classes : classes.split(/\s+/);
+      for (const c of list) {
+        if (c) this.classList.toggle(c, value);
+      }
+    };
+  }
 }
 
 export class Notice {

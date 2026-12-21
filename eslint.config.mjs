@@ -22,6 +22,8 @@ export default defineConfig([
   {
     files: ["src/**/*.ts"],
     rules: {
+      "obsidianmd/prefer-create-el": "error",
+      "obsidianmd/no-static-styles-assignment": "error",
       "obsidianmd/ui/sentence-case": [
         "warn",
         {

@@ -61,12 +61,8 @@ function isSafeHttpUrl(value: string): boolean {
 }
 
 function showCopiedBadge(container: HTMLElement, text: string): void {
-  const doc = container.ownerDocument ?? activeDocument;
   container.querySelector(".cpm-copied-badge")?.remove();
-  const badge = doc.createElement("span");
-  badge.className = "cpm-copied-badge";
-  badge.textContent = text;
-  container.appendChild(badge);
+  const badge = container.createSpan({ cls: "cpm-copied-badge", text });
   window.setTimeout(() => {
     badge.remove();
   }, 1200);
@@ -132,21 +128,21 @@ export class PaletteViewChild extends MarkdownRenderChild {
 
   render(): void {
     const host = this.containerEl;
-    host.replaceChildren();
+    host.empty();
     const doc = host.ownerDocument ?? activeDocument;
-    const wrapper = doc.createElement("div");
-    wrapper.className = "color-palette-manager palette-view";
-    host.appendChild(wrapper);
+    const wrapper = host.createDiv({
+      cls: "color-palette-manager palette-view",
+    });
 
     const snapshot = this.store.snapshot;
     const { paletteIds, layout, contrast, error } =
       parsePaletteViewQuery(this.source);
 
     if (error) {
-      const errorEl = doc.createElement("div");
-      errorEl.className = "cpm-error";
-      errorEl.textContent = `Invalid palette-view block: ${error}`;
-      wrapper.appendChild(errorEl);
+      wrapper.createDiv({
+        cls: "cpm-error",
+        text: `Invalid palette-view block: ${error}`,
+      });
       return;
     }
 
@@ -154,50 +150,47 @@ export class PaletteViewChild extends MarkdownRenderChild {
       const known = new Set(snapshot.palettes.map((palette) => palette.id));
       const unknown = paletteIds.filter((id) => !known.has(id));
       if (unknown.length > 0) {
-        const errorEl = doc.createElement("div");
-        errorEl.className = "cpm-error";
-        errorEl.textContent = `Unknown palette(s): ${unknown.join(", ")}`;
-        wrapper.appendChild(errorEl);
+        wrapper.createDiv({
+          cls: "cpm-error",
+          text: `Unknown palette(s): ${unknown.join(", ")}`,
+        });
       }
     }
 
     for (const palette of filterPalettes(snapshot, paletteIds)) {
-      const section = doc.createElement("section");
-      section.className = "cpm-palette";
-      wrapper.appendChild(section);
-
-      const header = doc.createElement("header");
-      header.className = "cpm-palette-header";
-      section.appendChild(header);
-
-      const nameEl = doc.createElement("span");
-      nameEl.className = "cpm-palette-name";
-      nameEl.textContent = palette.name;
-      header.appendChild(nameEl);
+      const section = wrapper.createEl("section", { cls: "cpm-palette" });
+      const header = section.createEl("header", { cls: "cpm-palette-header" });
+      header.createSpan({ cls: "cpm-palette-name", text: palette.name });
 
       if (palette.url && isSafeHttpUrl(palette.url)) {
-        const link = doc.createElement("a");
-        link.className = "cpm-palette-link";
-        link.href = palette.url;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.textContent = "↗";
         const label = `Open ${palette.name} palette`;
-        link.setAttribute("aria-label", label);
-        link.title = label;
-        header.appendChild(link);
+        header.createEl("a", {
+          cls: "cpm-palette-link",
+          href: palette.url,
+          text: "↗",
+          title: label,
+          attr: {
+            target: "_blank",
+            rel: "noopener noreferrer",
+            "aria-label": label,
+          },
+        });
       }
 
-      const countEl = doc.createElement("span");
-      countEl.className = "cpm-palette-count";
-      countEl.textContent = String(palette.colors.length);
-      header.appendChild(countEl);
+      header.createSpan({
+        cls: "cpm-palette-count",
+        text: String(palette.colors.length),
+      });
 
-      const copyCssBtn = doc.createElement("button");
+      const copyCssBtn = header.createEl("button", {
+        cls: "cpm-copy-css-btn",
+        text: "Copy CSS",
+        attr: {
+          type: "button",
+          "aria-label": `Copy CSS for ${palette.name}`,
+        },
+      });
       copyCssBtn.type = "button";
-      copyCssBtn.className = "cpm-copy-css-btn";
-      copyCssBtn.setAttribute("aria-label", `Copy CSS for ${palette.name}`);
-      copyCssBtn.textContent = "Copy CSS";
       copyCssBtn.addEventListener("click", () => {
         const css = exportAsCss(this.store.snapshot, [palette.id]);
         void copyWithNotice(
@@ -207,12 +200,9 @@ export class PaletteViewChild extends MarkdownRenderChild {
           doc,
         );
       });
-      header.appendChild(copyCssBtn);
 
       if (layout === "strip") {
-        const strip = doc.createElement("div");
-        strip.className = "cpm-view-strip";
-        section.appendChild(strip);
+        const strip = section.createDiv({ cls: "cpm-view-strip" });
 
         for (const color of palette.colors) {
           const cssVar = cssVarFor(palette.id, color.id);
@@ -225,26 +215,27 @@ export class PaletteViewChild extends MarkdownRenderChild {
             label += ` · ${contrastPart("W", rw)} · ${contrastPart("B", rb)}`;
           }
 
-          const segment = doc.createElement("button");
+          const segment = strip.createEl("button", {
+            cls: "cpm-strip-segment",
+            title: label,
+            attr: {
+              type: "button",
+              "aria-label": label,
+            },
+          });
           segment.type = "button";
-          segment.className = "cpm-strip-segment";
-          segment.title = label;
-          segment.setAttribute("aria-label", label);
           segment.dataset.hex = hex;
           segment.dataset.cssVar = cssVar;
           segment.dataset.paletteId = palette.id;
           segment.dataset.colorId = color.id;
-          strip.appendChild(segment);
 
-          const fill = doc.createElement("span");
-          fill.className = "cpm-strip-fill";
+          const fill = segment.createSpan({ cls: "cpm-strip-fill" });
           fill.style.background = `var(${cssVar}, ${hex})`;
-          segment.appendChild(fill);
 
-          const caption = doc.createElement("span");
-          caption.className = "cpm-strip-caption";
-          caption.textContent = `${name} ${hex}`;
-          segment.appendChild(caption);
+          segment.createSpan({
+            cls: "cpm-strip-caption",
+            text: `${name} ${hex}`,
+          });
 
           segment.addEventListener("click", () => {
             void copyWithNotice(hex, `Copied ${hex} (${name})`);
@@ -255,59 +246,45 @@ export class PaletteViewChild extends MarkdownRenderChild {
         continue;
       }
 
-      const grid = doc.createElement("div");
-      grid.className = "cpm-view-grid";
-      section.appendChild(grid);
+      const grid = section.createDiv({ cls: "cpm-view-grid" });
 
       for (const color of palette.colors) {
         const cssVar = cssVarFor(palette.id, color.id);
         const hex = color.hex;
         const name = color.name;
 
-        const swatch = doc.createElement("button");
+        const swatch = grid.createEl("button", {
+          cls: "cpm-view-swatch",
+          attr: {
+            type: "button",
+            "aria-label": `${name} ${hex}`,
+          },
+        });
         swatch.type = "button";
-        swatch.className = "cpm-view-swatch";
-        swatch.setAttribute("aria-label", `${name} ${hex}`);
-        grid.appendChild(swatch);
 
-        const fill = doc.createElement("div");
-        fill.className = "cpm-view-fill";
+        const fill = swatch.createDiv({ cls: "cpm-view-fill" });
         fill.style.background = `var(${cssVar}, ${hex})`;
-        swatch.appendChild(fill);
 
-        const meta = doc.createElement("div");
-        meta.className = "cpm-view-meta";
-        swatch.appendChild(meta);
-
-        const nameSpan = doc.createElement("span");
-        nameSpan.className = "cpm-view-name";
-        nameSpan.textContent = name;
-        meta.appendChild(nameSpan);
-
-        const hexSpan = doc.createElement("span");
-        hexSpan.className = "cpm-view-hex";
-        hexSpan.textContent = hex;
-        meta.appendChild(hexSpan);
-
-        const varCode = doc.createElement("code");
-        varCode.className = "cpm-view-var";
-        varCode.textContent = cssVar;
-        meta.appendChild(varCode);
+        const meta = swatch.createDiv({ cls: "cpm-view-meta" });
+        meta.createSpan({ cls: "cpm-view-name", text: name });
+        meta.createSpan({ cls: "cpm-view-hex", text: hex });
+        const varCode = meta.createEl("code", {
+          cls: "cpm-view-var",
+          text: cssVar,
+        });
 
         if (contrast) {
           const ratioOnWhite = contrastRatio(hex, "#FFFFFF");
           const ratioOnBlack = contrastRatio(hex, "#000000");
-          const contrastEl = doc.createElement("span");
-          contrastEl.className = "cpm-view-contrast";
-          const whitePill = doc.createElement("span");
-          whitePill.className = "cpm-contrast-pill";
-          whitePill.textContent = contrastPart("W", ratioOnWhite);
-          const blackPill = doc.createElement("span");
-          blackPill.className = "cpm-contrast-pill";
-          blackPill.textContent = contrastPart("B", ratioOnBlack);
-          contrastEl.appendChild(whitePill);
-          contrastEl.appendChild(blackPill);
-          meta.appendChild(contrastEl);
+          const contrastEl = meta.createSpan({ cls: "cpm-view-contrast" });
+          contrastEl.createSpan({
+            cls: "cpm-contrast-pill",
+            text: contrastPart("W", ratioOnWhite),
+          });
+          contrastEl.createSpan({
+            cls: "cpm-contrast-pill",
+            text: contrastPart("B", ratioOnBlack),
+          });
         }
 
         varCode.addEventListener("click", (event: MouseEvent) => {

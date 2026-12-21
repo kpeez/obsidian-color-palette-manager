@@ -126,37 +126,17 @@ export class ColorPickerModal extends FuzzySuggestModal<ColorChoice> {
       (match as unknown as ColorChoice)
     ) as ColorChoice | undefined;
 
-    el.replaceChildren();
+    el.empty();
     if (!item?.color) return;
 
-    const doc = el.ownerDocument ?? activeDocument;
-    const row = doc.createElement("div");
-    row.className = "cpm-modal-row";
-    el.appendChild(row);
+    const row = el.createDiv({ cls: "cpm-modal-row" });
 
-    const swatch = doc.createElement("span");
-    swatch.className = "cpm-modal-swatch";
+    const swatch = row.createSpan({ cls: "cpm-modal-swatch" });
     swatch.style.background = item.color.hex;
-    row.appendChild(swatch);
 
-    const name = doc.createElement("span");
-    name.className = "cpm-modal-name";
-    name.textContent = item.color.name;
-    row.appendChild(name);
-
-    const paletteName = doc.createElement("span");
-    paletteName.className = "cpm-modal-palette";
-    paletteName.textContent = item.paletteName;
-    row.appendChild(paletteName);
-
-    const hex = doc.createElement("span");
-    hex.className = "cpm-modal-hex";
-    hex.textContent = item.color.hex;
-    row.appendChild(hex);
-
-    const cssVar = doc.createElement("code");
-    cssVar.className = "cpm-modal-var";
-    cssVar.textContent = item.cssVar;
-    row.appendChild(cssVar);
+    row.createSpan({ cls: "cpm-modal-name", text: item.color.name });
+    row.createSpan({ cls: "cpm-modal-palette", text: item.paletteName });
+    row.createSpan({ cls: "cpm-modal-hex", text: item.color.hex });
+    row.createEl("code", { cls: "cpm-modal-var", text: item.cssVar });
   }
 }

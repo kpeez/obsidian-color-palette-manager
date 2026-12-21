@@ -210,7 +210,13 @@ export function createInlineChipsPostProcessor(
       const tokens = findInlineColorTokens(text, store.snapshot, index);
       if (tokens.length === 0) continue;
 
-      const fragment = doc.createDocumentFragment();
+      const fragment = createFragment();
+      if (
+        fragment.ownerDocument !== doc &&
+        typeof doc.adoptNode === "function"
+      ) {
+        doc.adoptNode(fragment);
+      }
       let cursor = 0;
       for (const token of tokens) {
         if (token.start > cursor) {
@@ -218,13 +224,14 @@ export function createInlineChipsPostProcessor(
             doc.createTextNode(text.slice(cursor, token.start)),
           );
         }
-        const chip = doc.createElement("span");
-        chip.className = "cpm-inline-chip";
+        const chip = fragment.createSpan({
+          cls: "cpm-inline-chip",
+          title: chipTitle(token),
+        });
         chip.style.setProperty(
           "--cpm-chip",
           token.cssVar ? `var(${token.cssVar}, ${token.hex})` : token.hex,
         );
-        chip.title = chipTitle(token);
         const copyTextValue = chipCopyText(token);
         chip.dataset.copy = copyTextValue;
         chip.addEventListener("click", (event: MouseEvent) => {
@@ -232,7 +239,6 @@ export function createInlineChipsPostProcessor(
           event.stopPropagation();
           void copyChipWithNotice(copyTextValue, doc);
         });
-        fragment.appendChild(chip);
         fragment.appendChild(doc.createTextNode(token.text));
         cursor = token.end;
       }
@@ -267,10 +273,14 @@ export class ColorChipWidget extends WidgetType {
 
   toDOM(_view: EditorView): HTMLElement {
     const doc = _view.dom.ownerDocument ?? activeDocument;
-    const chip = doc.createElement("span");
-    chip.className = "cpm-inline-chip cm-chip";
+    const chip = createSpan({
+      cls: "cpm-inline-chip cm-chip",
+      title: this.title,
+    });
+    if (chip.ownerDocument !== doc && typeof doc.adoptNode === "function") {
+      doc.adoptNode(chip);
+    }
     chip.style.setProperty("--cpm-chip", this.hex);
-    chip.title = this.title;
     chip.dataset.copy = this.copyText;
     chip.addEventListener("click", (event: MouseEvent) => {
       event.preventDefault();

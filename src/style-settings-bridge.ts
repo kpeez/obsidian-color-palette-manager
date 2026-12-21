@@ -210,7 +210,7 @@ export function readActiveHex(
   appEl: Element,
   buttonEl?: Element | null,
 ): string | null {
-  if (!appEl || typeof appEl.querySelector !== "function") return null;
+  if (!appEl || appEl.nodeType !== 1) return null;
   try {
     const result = appEl.querySelector(".pcr-result") as unknown as
       | HTMLInputElement
@@ -317,7 +317,7 @@ export function applySwatch(
     notice(APPLY_FAILURE);
     return false;
   };
-  if (!appEl || typeof appEl.querySelector !== "function") return fail();
+  if (!appEl || appEl.nodeType !== 1) return fail();
 
   const currentColor = appEl.querySelector(".pcr-current-color");
   const opacityEl = appEl.querySelector(".pcr-color-opacity");
@@ -624,34 +624,26 @@ export class StyleSettingsBridge {
     const existing = this.trays.get(doc);
     if (existing) return existing;
 
-    const tray = doc.createElement("div");
-    tray.className = "cpm-pickr-tray";
+    const tray = createDiv({ cls: "cpm-pickr-tray" });
+    if (tray.ownerDocument !== doc && typeof doc.adoptNode === "function") {
+      doc.adoptNode(tray);
+    }
 
-    const header = doc.createElement("div");
-    header.className = "cpm-tray-header";
-
-    const select = doc.createElement("select");
-    select.className = "cpm-palette-select";
-
-    const search = doc.createElement("input");
-    search.className = "cpm-search";
-    search.type = "text";
-    search.placeholder = "Filter...";
+    const header = tray.createDiv({ cls: "cpm-tray-header" });
+    const select = header.createEl("select", { cls: "cpm-palette-select" });
     // Never autofocus the search input.
+    const search = header.createEl("input", {
+      cls: "cpm-search",
+      type: "text",
+      placeholder: "Filter...",
+    });
 
-    header.appendChild(select);
-    header.appendChild(search);
+    const hoverLabel = tray.createDiv({
+      cls: "cpm-hover-label",
+      text: HOVER_HINT,
+    });
 
-    const hoverLabel = doc.createElement("div");
-    hoverLabel.className = "cpm-hover-label";
-    hoverLabel.textContent = HOVER_HINT;
-
-    const grid = doc.createElement("div");
-    grid.className = "cpm-swatch-grid";
-
-    tray.appendChild(header);
-    tray.appendChild(hoverLabel);
-    tray.appendChild(grid);
+    const grid = tray.createDiv({ cls: "cpm-swatch-grid" });
 
     const nodes: TrayNodes = {
       trayEl: tray,
@@ -802,22 +794,19 @@ export class StyleSettingsBridge {
     this.renderGridFor(doc, nodes);
   }
 
-  private rebuildPaletteOptionsFor(doc: Document, nodes: TrayNodes): void {
+  private rebuildPaletteOptionsFor(_doc: Document, nodes: TrayNodes): void {
     const select = nodes.selectEl;
     const palettes = this.store.snapshot?.palettes ?? [];
     const wanted = palettes.some((p) => p.id === nodes.selectedPaletteId)
       ? nodes.selectedPaletteId
       : "";
-    while (select.firstChild) select.removeChild(select.firstChild);
-    const allOption = doc.createElement("option");
-    allOption.value = "";
-    allOption.textContent = "All palettes";
-    select.appendChild(allOption);
+    select.empty();
+    select.createEl("option", { value: "", text: "All palettes" });
     for (const palette of palettes) {
-      const option = doc.createElement("option");
-      option.value = palette.id;
-      option.textContent = palette.name || palette.id;
-      select.appendChild(option);
+      select.createEl("option", {
+        value: palette.id,
+        text: palette.name || palette.id,
+      });
     }
     select.value = wanted;
     nodes.selectedPaletteId = wanted;
@@ -836,13 +825,13 @@ export class StyleSettingsBridge {
     return HOVER_HINT;
   }
 
-  private renderGridFor(doc: Document, nodes: TrayNodes): void {
+  private renderGridFor(_doc: Document, nodes: TrayNodes): void {
     const { gridEl: grid, hoverLabelEl: hoverLabel, selectEl, searchEl } = nodes;
     nodes.selectedPaletteId = selectEl.value;
     nodes.searchText = searchEl.value;
     hoverLabel.textContent = this.defaultHoverLabel(nodes.activeHex);
 
-    while (grid.firstChild) grid.removeChild(grid.firstChild);
+    grid.empty();
 
     const palettes = this.store.snapshot?.palettes ?? [];
     const query = nodes.searchText.trim().toLowerCase();
@@ -867,13 +856,17 @@ export class StyleSettingsBridge {
           );
           if (!matched) continue;
         }
-        const swatch = doc.createElement("button");
-        swatch.type = "button";
-        swatch.className = "cpm-swatch";
-        swatch.style.setProperty("--cpm-swatch", color.hex);
         const label = `${color.name} · ${color.hex}`;
-        swatch.title = label;
-        swatch.setAttribute("aria-label", `${color.name} ${color.hex}`);
+        const swatch = grid.createEl("button", {
+          cls: "cpm-swatch",
+          title: label,
+          attr: {
+            type: "button",
+            "aria-label": `${color.name} ${color.hex}`,
+          },
+        });
+        swatch.type = "button";
+        swatch.style.setProperty("--cpm-swatch", color.hex);
         swatch.dataset.paletteId = palette.id;
         swatch.dataset.colorId = color.id;
         swatch.dataset.hex = color.hex;
@@ -885,8 +878,6 @@ export class StyleSettingsBridge {
           swatch.classList.add("is-active");
           swatch.dataset.active = "true";
         }
-
-        grid.appendChild(swatch);
       }
     }
   }

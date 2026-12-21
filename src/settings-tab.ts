@@ -97,41 +97,38 @@ function addScopeClass(elm: HTMLElement): void {
   }
 }
 
-let renderDoc: Document | null = null;
-
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className?: string,
-  text?: string,
-): HTMLElementTagNameMap[K] {
-  const doc = renderDoc ?? activeDocument;
-  const node = doc.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
 function buttonEl(
+  parent: HTMLElement,
   text: string,
   opts: { className?: string; ariaLabel?: string; disabled?: boolean; title?: string } = {},
 ): HTMLButtonElement {
-  const btn = el("button", opts.className, text);
+  const attr: Record<string, string> = { type: "button" };
+  if (opts.ariaLabel) attr["aria-label"] = opts.ariaLabel;
+  const btn = parent.createEl("button", {
+    cls: opts.className,
+    text,
+    title: opts.title,
+    attr,
+  });
   btn.type = "button";
-  if (opts.ariaLabel) btn.setAttribute("aria-label", opts.ariaLabel);
-  if (opts.title) btn.title = opts.title;
   if (opts.disabled) btn.disabled = true;
   return btn;
 }
 
 function textInput(
+  parent: HTMLElement,
   value: string,
   opts: { className?: string; placeholder?: string; ariaLabel?: string; disabled?: boolean } = {},
 ): HTMLInputElement {
-  const input = el("input", opts.className);
-  input.type = "text";
-  input.value = value;
-  if (opts.placeholder) input.placeholder = opts.placeholder;
-  if (opts.ariaLabel) input.setAttribute("aria-label", opts.ariaLabel);
+  const attr: Record<string, string> = {};
+  if (opts.ariaLabel) attr["aria-label"] = opts.ariaLabel;
+  const input = parent.createEl("input", {
+    cls: opts.className,
+    type: "text",
+    value,
+    placeholder: opts.placeholder,
+    attr,
+  });
   if (opts.disabled) input.disabled = true;
   return input;
 }
@@ -302,13 +299,21 @@ export class PaletteSettingsTab extends PluginSettingTab {
     return this.persistDraft();
   }
 
-  private renderTopControls(): HTMLElement {
-    const controls = el("div", "cpm-settings-controls");
+  private renderTopControls(container: HTMLElement): HTMLElement {
+    const controls = container.createDiv({ cls: "cpm-settings-controls" });
 
     const plugin = this.pluginObject();
-    const toggleRow = el("label", "cpm-inline-chips-toggle-row");
-    const toggle = el("input", "cpm-inline-chips-toggle");
-    toggle.type = "checkbox";
+    const toggleRow = controls.createEl("label", {
+      cls: "cpm-inline-chips-toggle-row",
+    });
+    toggleRow.createSpan({
+      cls: "cpm-inline-chips-label",
+      text: "Inline color chips in notes",
+    });
+    const toggle = toggleRow.createEl("input", {
+      cls: "cpm-inline-chips-toggle",
+      type: "checkbox",
+    });
     toggle.checked = plugin?.settings?.inlineChips ?? true;
     toggle.addEventListener("change", () => {
       const value = toggle.checked;
@@ -333,17 +338,14 @@ export class PaletteSettingsTab extends PluginSettingTab {
         }
       }
     });
-    toggleRow.appendChild(
-      el("span", "cpm-inline-chips-label", "Inline color chips in notes"),
-    );
-    toggleRow.appendChild(toggle);
-    controls.appendChild(toggleRow);
 
-    const filter = el("input", "cpm-settings-filter");
-    filter.type = "text";
-    filter.placeholder = "Filter palettes and colors...";
-    filter.setAttribute("aria-label", "Filter palettes and colors");
-    filter.value = this.filterText ?? "";
+    const filter = controls.createEl("input", {
+      cls: "cpm-settings-filter",
+      type: "text",
+      placeholder: "Filter palettes and colors...",
+      value: this.filterText ?? "",
+      attr: { "aria-label": "Filter palettes and colors" },
+    });
     filter.addEventListener("input", () => {
       this.filterText = filter.value;
       const palettesWrap = this.containerEl?.querySelector<HTMLElement>(
@@ -354,24 +356,25 @@ export class PaletteSettingsTab extends PluginSettingTab {
         this.renderPaletteList(palettesWrap);
       }
     });
-    controls.appendChild(filter);
 
     return controls;
   }
 
-  private renderAddPaletteForm(): HTMLElement {
-    const form = el("div", "cpm-add-palette-form");
-    const nameInput = textInput("", {
+  private renderAddPaletteForm(container: HTMLElement): HTMLElement {
+    const form = container.createDiv({ cls: "cpm-add-palette-form" });
+    const nameInput = textInput(form, "", {
       className: "cpm-new-palette-name",
       placeholder: "Palette name",
       ariaLabel: "New palette name",
     });
-    const urlInput = textInput("", {
+    const urlInput = textInput(form, "", {
       className: "cpm-new-palette-url",
       placeholder: "URL (optional)",
       ariaLabel: "New palette URL",
     });
-    const addBtn = buttonEl("Add palette", { className: "cpm-add-palette-button" });
+    const addBtn = buttonEl(form, "Add palette", {
+      className: "cpm-add-palette-button",
+    });
     addBtn.addEventListener("click", () => {
       const name = nameInput.value.trim() || "New palette";
       const url = urlInput.value.trim();
@@ -395,9 +398,6 @@ export class PaletteSettingsTab extends PluginSettingTab {
       this.render();
       void this.persistDraft();
     });
-    form.appendChild(nameInput);
-    form.appendChild(urlInput);
-    form.appendChild(addBtn);
     return form;
   }
 
@@ -434,11 +434,16 @@ export class PaletteSettingsTab extends PluginSettingTab {
         }
         forceOpen = true;
       }
-      palettesWrap.appendChild(
-        this.renderPalette(palette, paletteIndex, source.palettes.length, editable, {
+      this.renderPalette(
+        palettesWrap,
+        palette,
+        paletteIndex,
+        source.palettes.length,
+        editable,
+        {
           visibleColorIndices,
           forceOpen,
-        }),
+        },
       );
     });
   }
@@ -446,7 +451,6 @@ export class PaletteSettingsTab extends PluginSettingTab {
   render(): void {
     const container = this.containerEl;
     if (!container) return;
-    renderDoc = container.ownerDocument ?? activeDocument;
     // Preserve filter focus/caret across a full rebuild (e.g. a store
     // notification while the user is typing in the filter).
     const activeFilter = container.querySelector<HTMLInputElement>(
@@ -472,18 +476,15 @@ export class PaletteSettingsTab extends PluginSettingTab {
       source = snapshot;
     }
 
-    container.appendChild(this.renderTopControls());
+    this.renderTopControls(container);
 
     if (kind === "missing") {
-      const banner = el("div", "cpm-banner cpm-banner-info");
-      banner.appendChild(
-        el(
-          "p",
-          "cpm-banner-text",
-          "Showing bundled defaults active in memory, file not created yet.",
-        ),
-      );
-      const createBtn = buttonEl(`Create ${this.storePath()}`, {
+      const banner = container.createDiv({ cls: "cpm-banner cpm-banner-info" });
+      banner.createEl("p", {
+        cls: "cpm-banner-text",
+        text: "Showing bundled defaults active in memory, file not created yet.",
+      });
+      const createBtn = buttonEl(banner, `Create ${this.storePath()}`, {
         className: "cpm-create-button",
       });
       createBtn.addEventListener("click", () => {
@@ -500,18 +501,17 @@ export class PaletteSettingsTab extends PluginSettingTab {
           }
         })();
       });
-      const reloadBtn = buttonEl("Reload palettes.yaml", {
+      const reloadBtn = buttonEl(banner, "Reload palettes.yaml", {
         className: "cpm-reload-button",
       });
       reloadBtn.addEventListener("click", () => {
         void this.reload();
       });
-      banner.appendChild(createBtn);
-      banner.appendChild(reloadBtn);
-      container.appendChild(banner);
     } else if (state?.kind === "invalid") {
-      const banner = el("div", "cpm-banner cpm-banner-error");
-      banner.setAttribute("role", "alert");
+      const banner = container.createDiv({
+        cls: "cpm-banner cpm-banner-error",
+        attr: { role: "alert" },
+      });
       new Setting(banner)
         .setName("Invalid palettes.yaml — editing disabled")
         .setHeading();
@@ -519,58 +519,52 @@ export class PaletteSettingsTab extends PluginSettingTab {
         ? state.issues
         : [];
       if (issues.length > 0) {
-        const list = el("ul", "cpm-banner-issues");
+        const list = banner.createEl("ul", { cls: "cpm-banner-issues" });
         for (const issue of issues) {
-          list.appendChild(el("li", undefined, String(issue)));
+          list.createEl("li", { text: String(issue) });
         }
-        banner.appendChild(list);
       }
-      const reloadBtn = buttonEl("Reload palettes.yaml", {
+      const reloadBtn = buttonEl(banner, "Reload palettes.yaml", {
         className: "cpm-reload-button",
       });
       reloadBtn.addEventListener("click", () => {
         void this.reload();
       });
-      banner.appendChild(reloadBtn);
-      container.appendChild(banner);
     } else {
-      const banner = el("div", "cpm-banner cpm-banner-info");
-      banner.appendChild(el("p", "cpm-banner-text", `File: ${this.storePath()}`));
-      banner.appendChild(
-        el(
-          "p",
-          "cpm-banner-note",
-          "Style Settings picks copy hex values (e.g. #002FA7), while var(--palette-*) references in your CSS update live when you edit palettes.yaml.",
-        ),
-      );
-      const actions = el("div", "cpm-banner-actions");
-      const importBtn = buttonEl("Import palette…", {
+      const banner = container.createDiv({ cls: "cpm-banner cpm-banner-info" });
+      banner.createEl("p", {
+        cls: "cpm-banner-text",
+        text: `File: ${this.storePath()}`,
+      });
+      banner.createEl("p", {
+        cls: "cpm-banner-note",
+        text: "Style settings picks copy hex values (e.g. #002FA7), while var(--palette-*) references in your CSS update live when you edit palettes.yaml.",
+      });
+      const actions = banner.createDiv({ cls: "cpm-banner-actions" });
+      const importBtn = buttonEl(actions, "Import palette…", {
         className: "cpm-import-button",
       });
       importBtn.addEventListener("click", () => {
         new ImportPaletteModal(this.app, this.store).open();
       });
-      const exportBtn = buttonEl("Export…", {
+      const exportBtn = buttonEl(actions, "Export…", {
         className: "cpm-export-button",
       });
       exportBtn.addEventListener("click", () => {
         new ExportPaletteModal(this.app, this.store).open();
       });
-      const reloadBtn = buttonEl("Reload", { className: "cpm-reload-button" });
+      const reloadBtn = buttonEl(actions, "Reload", {
+        className: "cpm-reload-button",
+      });
       reloadBtn.addEventListener("click", () => {
         void this.reload();
       });
-      actions.appendChild(importBtn);
-      actions.appendChild(exportBtn);
-      actions.appendChild(reloadBtn);
-      banner.appendChild(actions);
-      container.appendChild(banner);
     }
 
     new Setting(container).setName("Palettes").setHeading();
 
     if (editable) {
-      container.appendChild(this.renderAddPaletteForm());
+      this.renderAddPaletteForm(container);
     }
 
     if (this.openPaletteIds === null) {
@@ -578,9 +572,8 @@ export class PaletteSettingsTab extends PluginSettingTab {
         source.palettes.length > 0 ? [source.palettes[0].id] : [],
       );
     }
-    const palettesWrap = el("div", "cpm-palettes");
+    const palettesWrap = container.createDiv({ cls: "cpm-palettes" });
     this.renderPaletteList(palettesWrap);
-    container.appendChild(palettesWrap);
 
     if (filterWasFocused) {
       const newFilter = container.querySelector<HTMLInputElement>(
@@ -611,13 +604,14 @@ export class PaletteSettingsTab extends PluginSettingTab {
   }
 
   private renderPalette(
+    parent: HTMLElement,
     palette: PaletteSnapshot["palettes"][number],
     paletteIndex: number,
     paletteCount: number,
     editable: boolean,
     opts: { visibleColorIndices?: Set<number> | null; forceOpen?: boolean } = {},
   ): HTMLElement {
-    const details = el("details", "cpm-palette-block");
+    const details = parent.createEl("details", { cls: "cpm-palette-block" });
     const isOpen =
       opts.forceOpen ||
       (this.openPaletteIds?.has(palette.id) ?? paletteIndex === 0);
@@ -632,26 +626,28 @@ export class PaletteSettingsTab extends PluginSettingTab {
       }
     });
 
-    const summary = el("summary", "cpm-palette-summary");
-    const summaryNameEl = el("span", "cpm-palette-name", palette.name);
-    summary.appendChild(summaryNameEl);
-    summary.appendChild(
-      el("span", "cpm-palette-count", `(${palette.colors.length})`),
-    );
-    summary.appendChild(el("code", "cpm-palette-id", palette.id));
-    const dots = el("span", "cpm-summary-dots");
+    const summary = details.createEl("summary", { cls: "cpm-palette-summary" });
+    const summaryNameEl = summary.createSpan({
+      cls: "cpm-palette-name",
+      text: palette.name,
+    });
+    summary.createSpan({
+      cls: "cpm-palette-count",
+      text: `(${palette.colors.length})`,
+    });
+    summary.createEl("code", { cls: "cpm-palette-id", text: palette.id });
+    const dots = summary.createSpan({ cls: "cpm-summary-dots" });
     for (const color of palette.colors.slice(0, 12)) {
-      const dot = el("span", "cpm-summary-dot");
+      const dot = dots.createSpan({
+        cls: "cpm-summary-dot",
+        title: color.name,
+      });
       dot.style.background = color.hex;
-      dot.title = color.name;
-      dots.appendChild(dot);
     }
-    summary.appendChild(dots);
-    details.appendChild(summary);
 
-    const controls = el("div", "cpm-palette-controls");
+    const controls = details.createDiv({ cls: "cpm-palette-controls" });
 
-    const nameInput = textInput(palette.name, {
+    const nameInput = textInput(controls, palette.name, {
       className: "cpm-palette-name-input",
       placeholder: "Palette name",
       ariaLabel: "Palette name",
@@ -668,9 +664,8 @@ export class PaletteSettingsTab extends PluginSettingTab {
         void this.persistDraft();
       });
     }
-    controls.appendChild(nameInput);
 
-    const urlInput = textInput(palette.url ?? "", {
+    const urlInput = textInput(controls, palette.url ?? "", {
       className: "cpm-palette-url-input",
       placeholder: "URL (optional)",
       ariaLabel: "Palette URL",
@@ -691,7 +686,6 @@ export class PaletteSettingsTab extends PluginSettingTab {
         void this.persistDraft();
       });
     }
-    controls.appendChild(urlInput);
 
     const movePalette = (dir: -1 | 1) => {
       if (!editable) return;
@@ -700,19 +694,19 @@ export class PaletteSettingsTab extends PluginSettingTab {
       this.render();
       void this.persistDraft();
     };
-    const upBtn = buttonEl("↑", {
+    const upBtn = buttonEl(controls, "↑", {
       className: "cpm-move-up-button",
       ariaLabel: "Move palette up",
       disabled: !editable || paletteIndex === 0,
     });
     upBtn.addEventListener("click", () => movePalette(-1));
-    const downBtn = buttonEl("↓", {
+    const downBtn = buttonEl(controls, "↓", {
       className: "cpm-move-down-button",
       ariaLabel: "Move palette down",
       disabled: !editable || paletteIndex === paletteCount - 1,
     });
     downBtn.addEventListener("click", () => movePalette(1));
-    const deleteBtn = buttonEl("Delete palette", {
+    const deleteBtn = buttonEl(controls, "Delete palette", {
       className: "cpm-delete-palette-button",
       disabled: !editable,
     });
@@ -738,52 +732,55 @@ export class PaletteSettingsTab extends PluginSettingTab {
       this.render();
       void this.persistDraft();
     });
-    controls.appendChild(upBtn);
-    controls.appendChild(downBtn);
-    controls.appendChild(deleteBtn);
-    details.appendChild(controls);
 
-    const colorsWrap = el("div", "cpm-color-list");
+    const colorsWrap = details.createDiv({ cls: "cpm-color-list" });
     palette.colors.forEach((color, colorIndex) => {
       if (opts.visibleColorIndices && !opts.visibleColorIndices.has(colorIndex)) {
         return;
       }
-      colorsWrap.appendChild(
-        this.renderColorRow(palette, paletteIndex, color, colorIndex, editable),
+      this.renderColorRow(
+        colorsWrap,
+        palette,
+        paletteIndex,
+        color,
+        colorIndex,
+        editable,
       );
     });
 
     if (editable) {
-      colorsWrap.appendChild(this.renderAddColorRow(paletteIndex, palette.id));
+      this.renderAddColorRow(colorsWrap, paletteIndex, palette.id);
     }
-    details.appendChild(colorsWrap);
 
     if (editable) {
-      details.appendChild(
-        el(
-          "p",
-          "cpm-hint",
-          "Rename freely — the ID (and CSS variable) stays fixed.",
-        ),
-      );
+      details.createEl("p", {
+        cls: "cpm-hint",
+        text: "Rename freely — the ID (and CSS variable) stays fixed.",
+      });
     }
 
     return details;
   }
 
-  private renderAddColorRow(paletteIndex: number, paletteId: string): HTMLElement {
-    const row = el("div", "cpm-add-color-row");
+  private renderAddColorRow(
+    parent: HTMLElement,
+    paletteIndex: number,
+    paletteId: string,
+  ): HTMLElement {
+    const row = parent.createDiv({ cls: "cpm-add-color-row" });
     const saved = this.addColorDrafts.get(paletteId);
     const remember = (name: string, hex: string, pickerValue: string) => {
       this.addColorDrafts.set(paletteId, { name, hex, picker: pickerValue });
     };
 
-    const picker = el("input", "cpm-add-color-picker");
-    picker.type = "color";
-    picker.value = saved?.picker ?? "#000000";
-    picker.setAttribute("aria-label", "New color");
+    const picker = row.createEl("input", {
+      cls: "cpm-add-color-picker",
+      type: "color",
+      value: saved?.picker ?? "#000000",
+      attr: { "aria-label": "New color" },
+    });
 
-    const hexInput = textInput(saved?.hex ?? "#000000", {
+    const hexInput = textInput(row, saved?.hex ?? "#000000", {
       className: "cpm-add-color-hex",
       placeholder: "#RRGGBB",
       ariaLabel: "New color hex",
@@ -808,7 +805,7 @@ export class PaletteSettingsTab extends PluginSettingTab {
       remember(nameInput.value, hexInput.value, picker.value);
     });
 
-    const nameInput = textInput(saved?.name ?? "", {
+    const nameInput = textInput(row, saved?.name ?? "", {
       className: "cpm-add-color-name",
       placeholder: "Color name",
       ariaLabel: "New color name",
@@ -817,7 +814,9 @@ export class PaletteSettingsTab extends PluginSettingTab {
       remember(nameInput.value, hexInput.value, picker.value);
     });
 
-    const addBtn = buttonEl("Add color", { className: "cpm-add-color-button" });
+    const addBtn = buttonEl(row, "Add color", {
+      className: "cpm-add-color-button",
+    });
     addBtn.addEventListener("click", () => {
       const name = nameInput.value.trim() || "New color";
       let hex: string;
@@ -841,34 +840,33 @@ export class PaletteSettingsTab extends PluginSettingTab {
       void this.persistDraft();
     });
 
-    row.appendChild(picker);
-    row.appendChild(hexInput);
-    row.appendChild(nameInput);
-    row.appendChild(addBtn);
     return row;
   }
 
   private renderColorRow(
+    parent: HTMLElement,
     palette: PaletteSnapshot["palettes"][number],
     paletteIndex: number,
     color: PaletteSnapshot["palettes"][number]["colors"][number],
     colorIndex: number,
     editable: boolean,
   ): HTMLElement {
-    const row = el("div", "cpm-color-row");
+    const row = parent.createDiv({ cls: "cpm-color-row" });
 
-    const hexInput = textInput(color.hex, {
+    const colorInput = row.createEl("input", {
+      cls: "cpm-color-input",
+      type: "color",
+      value: color.hex,
+      attr: { "aria-label": "Color" },
+    });
+    if (!editable) colorInput.disabled = true;
+
+    const hexInput = textInput(row, color.hex, {
       className: "cpm-hex-input",
       placeholder: "#000000",
       ariaLabel: "Hex value",
       disabled: !editable,
     });
-
-    const colorInput = el("input", "cpm-color-input");
-    colorInput.type = "color";
-    colorInput.value = color.hex;
-    colorInput.setAttribute("aria-label", "Color");
-    if (!editable) colorInput.disabled = true;
 
     if (editable) {
       let dirtyFromPicker = false;
@@ -911,10 +909,8 @@ export class PaletteSettingsTab extends PluginSettingTab {
         void this.persistDraft();
       });
     }
-    row.appendChild(colorInput);
-    row.appendChild(hexInput);
 
-    const nameInput = textInput(color.name, {
+    const nameInput = textInput(row, color.name, {
       className: "cpm-color-name-input",
       placeholder: "Color name",
       ariaLabel: "Color name",
@@ -929,11 +925,11 @@ export class PaletteSettingsTab extends PluginSettingTab {
         void this.persistDraft();
       });
     }
-    row.appendChild(nameInput);
 
-    row.appendChild(
-      el("code", "cpm-cssvar", cssVarFor(palette.id, color.id)),
-    );
+    row.createEl("code", {
+      cls: "cpm-cssvar",
+      text: cssVarFor(palette.id, color.id),
+    });
 
     const moveColor = (dir: -1 | 1) => {
       if (!editable) return;
@@ -944,19 +940,19 @@ export class PaletteSettingsTab extends PluginSettingTab {
       this.render();
       void this.persistDraft();
     };
-    const upBtn = buttonEl("↑", {
+    const upBtn = buttonEl(row, "↑", {
       className: "cpm-move-up-button",
       ariaLabel: "Move color up",
       disabled: !editable || colorIndex === 0,
     });
     upBtn.addEventListener("click", () => moveColor(-1));
-    const downBtn = buttonEl("↓", {
+    const downBtn = buttonEl(row, "↓", {
       className: "cpm-move-down-button",
       ariaLabel: "Move color down",
       disabled: !editable || colorIndex === palette.colors.length - 1,
     });
     downBtn.addEventListener("click", () => moveColor(1));
-    const deleteBtn = buttonEl("Delete", {
+    const deleteBtn = buttonEl(row, "Delete", {
       className: "cpm-delete-color-button",
       ariaLabel: `Delete color ${color.name}`,
       disabled: !editable,
@@ -984,9 +980,6 @@ export class PaletteSettingsTab extends PluginSettingTab {
       this.render();
       void this.persistDraft();
     });
-    row.appendChild(upBtn);
-    row.appendChild(downBtn);
-    row.appendChild(deleteBtn);
 
     return row;
   }
