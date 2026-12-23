@@ -1,0 +1,3 @@
+# Keep this the same as node-version in .github/workflows/release.yml.
+[tools]
+node = "22"
