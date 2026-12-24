@@ -1,0 +1,17 @@
+#!/bin/sh
+# Check this repository: `.githooks/check push` or `.githooks/check merge`.
+# The full check takes seconds, so both levels run all of it. The only tool that you need is mise.
+set -eu
+
+case "${1:-}" in
+  push | merge) ;;
+  *) echo "usage: .githooks/check push|merge" >&2; exit 2 ;;
+esac
+
+cd "$(dirname "$0")/.."
+export GOMAXPROCS=4 VITEST_MAX_WORKERS=4 # at most 4 threads; esbuild is a Go program
+
+# mise.toml pins the Node version of release.yml. Its npm 10 rejects an incomplete
+# package-lock.json that npm 11 accepts, and that failure stops a release.
+mise exec -- npm ci --no-audit --no-fund --loglevel=error
+mise exec -- npm run --silent check

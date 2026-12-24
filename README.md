@@ -93,6 +93,8 @@ npm install
 npm run check   # typecheck, lint (with eslint-plugin-obsidianmd), Vitest suite, production build
 ```
 
+Before a merge, run `.githooks/check merge` in a clean checkout, or `repo-checks run merge` if you have the shared hook. The check needs [mise](https://mise.jdx.dev), which supplies Node 22. It runs `npm ci`, then `npm run check`.
+
 ## Credits and license
 
 - Bundled **Flexoki** colors are created by Steph Ango ([stephango.com/flexoki](https://stephango.com/flexoki)) and redistributed under the MIT License.
